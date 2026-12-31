@@ -1,4 +1,4 @@
-// The model form: attributes, parameters and utilities.
+// The model form: attributes, parameters, utilities, conditions and options of the design.
 // `project` holds the text exactly as typed; py/model.py is what checks and understands it.
 
 import { t } from "./i18n.js";
@@ -17,11 +17,21 @@ const TABLES = {
   },
 };
 
+// Iterations suggested for each algorithm: one of Fedorov is thousands of times slower.
+const ITERATIONS = { swap: "5000", rsc: "5000", federov: "50" };
+
 export const emptyProject = () => ({
   attributes: [TABLES.attributes.make()],
   parameters: [TABLES.parameters.make()],
   utilities: "",
+  conditions: "",
+  design: {
+    situations: "", algorithm: "swap", criterion: "d", draws: "100", cost: "", wtp: [],
+    iterations: ITERATIONS.swap, noimprovement: "", minutes: "", seed: "42",
+  },
 });
+
+const TEXTS = ["utilities", "conditions"];   // text boxes with one item per line
 
 export class Form {
   project = emptyProject();
@@ -37,10 +47,15 @@ export class Form {
         this.#input(group, this.project[group].length - 1, "name").focus();
       });
     }
-    $("utilities").addEventListener("input", () => {
-      this.project.utilities = $("utilities").value;
-      this.#onChange();
-    });
+    for (const name of TEXTS) {
+      $(name).addEventListener("input", () => {
+        this.project[name] = $(name).value;
+        this.#onChange();
+      });
+    }
+    for (const input of this.#designInputs()) {
+      input.addEventListener("input", () => this.#changeDesign(input));
+    }
   }
 
   load(project) {
@@ -58,15 +73,71 @@ export class Form {
   // replacing an input would take the cursor out of it.
   draw() {
     for (const group of Object.keys(TABLES)) this.#drawRows(group);
-    $("utilities").value = this.project.utilities;
+    for (const name of TEXTS) $(name).value = this.project[name];
     this.#drawNames();
+    this.#drawDesign();
     this.showProblems(this.#problems);
+  }
+
+  // Text boxes and lists of project.design. The options for the C criterion are drawn apart.
+  #designInputs() {
+    return document.querySelectorAll('input[id^="design."], select[id^="design."]');
+  }
+
+  #changeDesign(input) {
+    const { design } = this.project;
+    const field = input.id.replace("design.", "");
+    // Change the suggested number of iterations, unless the user wrote another one
+    const suggested = field === "algorithm" && design.iterations === ITERATIONS[design.algorithm];
+    design[field] = input.value;
+    if (suggested) design.iterations = ITERATIONS[design.algorithm];
+    this.#drawDesign();
+    this.#onChange();
+  }
+
+  #drawDesign() {
+    const { design, parameters } = this.project;
+    const names = parameters.filter(item => !item.asc && item.name.trim()).map(item => item.name.trim());
+
+    const cost = $("design.cost");
+    cost.replaceChildren(...["", ...names].map(name => new Option(name, name)));
+    if (!names.includes(design.cost)) design.cost = "";
+    design.wtp = design.wtp.filter(name => names.includes(name) && name !== design.cost);
+
+    $("wtp-options").replaceChildren(...names.filter(name => name !== design.cost).map(name => {
+      const label = document.createElement("label");
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.checked = design.wtp.includes(name);
+      box.addEventListener("change", () => {
+        design.wtp = box.checked ? [...design.wtp, name] : design.wtp.filter(other => other !== name);
+        this.#onChange();
+      });
+      label.append(box, ` ${name}`);
+      return label;
+    }));
+
+    for (const input of this.#designInputs()) {
+      const value = design[input.id.replace("design.", "")];
+      if (input.value !== value) input.value = value;   // writing the same value would move the cursor
+    }
+    for (const part of document.querySelectorAll("[data-criterion]")) {
+      part.hidden = part.dataset.criterion !== design.criterion;
+    }
+  }
+
+  // Keep the parameters chosen for the C criterion while their name is being changed.
+  #rename(before, after) {
+    const { design } = this.project;
+    if (design.cost === before) design.cost = after;
+    design.wtp = design.wtp.map(name => name === before ? after : name);
   }
 
   #changedRows(group) {
     this.#problems = [];   // they point to rows by position, which may have changed
     this.#drawRows(group);
     this.#drawNames();
+    this.#drawDesign();
     this.#onChange();
   }
 
@@ -109,6 +180,7 @@ export class Form {
       input.addEventListener("change", () => {
         item.asc = input.checked;
         this.#input(group, row, "std").disabled = item.asc;
+        this.#drawDesign();
         this.#onChange();
       });
     } else {
@@ -118,8 +190,12 @@ export class Form {
       input.spellcheck = field === "labels";
       input.disabled = field === "std" && item.asc;
       input.addEventListener("input", () => {
+        if (field === "name" && group === "parameters") this.#rename(item.name.trim(), input.value.trim());
         item[field] = input.value;
-        if (field === "name") this.#drawNames();
+        if (field === "name") {
+          this.#drawNames();
+          this.#drawDesign();
+        }
         this.#onChange();
       });
     }
@@ -155,7 +231,7 @@ export class Form {
     }
   }
 
-  // Each problem is {field, code, values, detail}; `field` is the id of the input.
+  // Each problem is {field, code, values, detail, warning}; `field` is the id of the input.
   showProblems(problems) {
     this.#problems = problems;
     for (const box of document.querySelectorAll(".problem")) {
@@ -171,8 +247,8 @@ export class Form {
         more.textContent = detail;
         return [message, more];
       }));
-      // Something not written yet is a reminder, not a mistake.
-      const wrong = own.some(problem => problem.code !== "required");
+      // A warning, or something not written yet, is not a mistake.
+      const wrong = own.some(problem => !problem.warning && problem.code !== "required");
       box.classList.toggle("wrong", wrong);
       $(field)?.setAttribute("aria-invalid", String(wrong));
     }

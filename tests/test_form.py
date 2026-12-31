@@ -8,23 +8,10 @@ import pytest
 from playwright.sync_api import expect
 
 import model
-from conftest import ROOT, wait_status
+from conftest import ROOT, field, load_example, model_status, wait_status
 
 EXAMPLE = json.loads((ROOT / 'site' / 'examples' / 'basic.json').read_text())
 TEXTS = {code: json.loads((ROOT / 'site' / 'i18n' / f'{code}.json').read_text()) for code in ('en', 'es')}
-
-
-def model_status(page, status):
-    expect(page.locator('#model-status')).to_have_attribute('data-status', status)
-
-
-def field(page, name):
-    return page.locator(f'[id="{name}"]')
-
-
-def load_example(page):
-    page.click('#example')
-    model_status(page, 'valid')
 
 
 def write_example(page):
@@ -40,6 +27,16 @@ def write_example(page):
                 elif value:
                     box.fill(value)
     page.fill('#utilities', EXAMPLE['utilities'])
+    page.fill('#conditions', EXAMPLE['conditions'])
+    field(page, 'design.criterion').select_option('c')   # shows the options for this criterion
+    field(page, 'design.cost').select_option(EXAMPLE['design']['cost'])
+    for name in EXAMPLE['design']['wtp']:
+        page.get_by_label(name, exact=True).check()
+    for key, value in EXAMPLE['design'].items():
+        if key in ('algorithm', 'criterion'):
+            field(page, f'design.{key}').select_option(value)
+        elif key not in ('cost', 'wtp') and field(page, f'design.{key}').is_visible():
+            field(page, f'design.{key}').fill(value)
 
 
 def test_start_asks_for_what_is_missing_without_marking_mistakes(page):
@@ -105,7 +102,9 @@ def test_problems_appear_in_their_field_and_language(page):
         expect(page.locator('[id="utilities.problem"] span')).to_have_text(texts['problem_utility_invalid'].replace('{utility}', 'V1'))
         expect(page.locator('[id="utilities.problem"] small')).to_contain_text("Unknown name 'alt1_cost'")
         expect(field(page, 'attributes.1.name')).to_have_attribute('aria-invalid', 'true')
-        expect(page.locator('.problem.wrong')).to_have_count(4)
+        # The conditions of the example also use the attribute that lost its name
+        expect(page.locator('[id="conditions.problem"] small').first).to_contain_text('alt1_cost')
+        expect(page.locator('.problem.wrong')).to_have_count(5)
 
     field(page, 'attributes.1.name').fill('alt1_cost')
     field(page, 'attributes.2.levels').fill('10, 20')
@@ -199,11 +198,73 @@ def test_html_is_shown_as_text(page):
     assert page.evaluate('window.attacked') is None
 
 
-def test_model_is_checked_after_an_optimisation_and_after_stopping(page):
-    page.fill('#iterations', '100000000')
+def test_model_is_checked_after_stopping(page):
+    load_example(page)
+    field(page, 'design.iterations').fill('100000000')
     page.click('#run')
-    page.click('#example')
+    wait_status(page, 'running')
+    field(page, 'attributes.0.levels').fill('1, 2')
     model_status(page, 'checking')   # Python is busy
+    expect(page.locator('#model-status')).to_have_text(TEXTS['en']['model_waiting'])
     page.click('#stop')
     wait_status(page, 'stopped')
+    model_status(page, 'incomplete')   # there are three labels for two levels
+    expect(field(page, 'attributes.0.labels.problem')).to_contain_text('one label per level')
+
+
+def test_condition_problems_show_the_line(page):
+    load_example(page)
+    page.fill('#conditions', 'alt1_cost >= alt2_cost\n\nalt1_cots > 0')
+    problem = field(page, 'conditions.problem')
+    expect(problem.locator('span')).to_contain_text('line 3')
+    expect(problem.locator('small')).to_contain_text("Did you mean 'alt1_cost'")
+    page.fill('#conditions', 'alt1_cost > 100')
+    expect(problem).to_have_text(TEXTS['en']['problem_conditions_impossible'])
+    expect(page.locator('#run')).to_be_disabled()
+    page.fill('#conditions', '')
     model_status(page, 'valid')
+
+
+def test_warnings_do_not_block(page):
+    load_example(page)
+    field(page, 'design.situations').fill('20')
+    problem = field(page, 'design.situations.problem')
+    expect(problem).to_contain_text('alt1_mode')
+    expect(problem).not_to_have_class('problem wrong')
+    model_status(page, 'valid')
+    expect(page.locator('#run')).to_be_enabled()
+
+
+def test_options_of_each_criterion(page):
+    load_example(page)
+    draws, cost = field(page, 'design.draws'), field(page, 'design.cost')
+    expect(draws).to_be_hidden()
+    field(page, 'design.criterion').select_option('db')
+    expect(draws).to_be_visible()
+    expect(field(page, 'design.criterion.problem')).to_have_text(TEXTS['en']['problem_std_missing'])
+    field(page, 'parameters.3.std').fill('0.05')
+    model_status(page, 'valid')
+
+    field(page, 'design.criterion').select_option('c')
+    expect(draws).to_be_hidden()
+    expect(cost.locator('option')).to_have_text(['', 'b_mode2', 'b_mode3', 'b_cost', 'b_time'])   # without the ASC
+    expect(page.locator('#wtp-options label')).to_have_text(['b_mode2', 'b_mode3', 'b_time'])     # without the cost
+    page.get_by_label('b_time', exact=True).uncheck()
+    expect(field(page, 'design.wtp.problem')).to_have_text(TEXTS['en']['problem_required'])
+    page.get_by_label('b_time', exact=True).check()
+    model_status(page, 'valid')
+    # A new name for the parameter keeps it chosen
+    field(page, 'parameters.3.name').fill('b_price')
+    expect(cost).to_have_value('b_price')
+
+
+def test_iterations_suggested_for_each_algorithm(page):
+    load_example(page)
+    algorithm, iterations = field(page, 'design.algorithm'), field(page, 'design.iterations')
+    algorithm.select_option('federov')
+    expect(iterations).to_have_value('50')
+    algorithm.select_option('rsc')
+    expect(iterations).to_have_value('5000')
+    iterations.fill('123')
+    algorithm.select_option('federov')
+    expect(iterations).to_have_value('123')   # written by the user

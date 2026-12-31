@@ -22,9 +22,14 @@ def parameter(name, prior='0.1', std='', asc=False):
     return {'name': name, 'prior': prior, 'std': std, 'asc': asc}
 
 
+def design(**changes):
+    return {'situations': '9', 'algorithm': 'swap', 'criterion': 'd', 'draws': '100', 'cost': '', 'wtp': [],
+            'iterations': '10', 'noimprovement': '', 'minutes': '', 'seed': '1'} | changes
+
+
 def small():
     return {'attributes': [attribute('a1'), attribute('a2')], 'parameters': [parameter('b')],
-            'utilities': 'V1 = b*a1\nV2 = b*a2'}
+            'utilities': 'V1 = b*a1\nV2 = b*a2', 'conditions': '', 'design': design()}
 
 
 def found(project):
@@ -55,7 +60,8 @@ def test_example_gives_the_same_utilities_as_python():
 def test_alternatives_can_have_different_attributes_and_levels():
     project = {'attributes': [attribute('cost_bus', '1, 2.5'), attribute('cost_car', '10, 20, 30'), attribute('parking', '5')],
                'parameters': [parameter('b_cost', '-.1', '0.02'), parameter('b_parking', '-1e-1')],
-               'utilities': 'V1 = b_cost*cost_bus\nV2 = b_cost*cost_car + b_parking*parking\nV3 = 0'}
+               'utilities': 'V1 = b_cost*cost_bus\nV2 = b_cost*cost_car + b_parking*parking\nV3 = 0',
+               'conditions': '', 'design': design(situations='6')}
     built, problems, _ = model.check(project)
     assert problems == []
     assert [x.levels for x in built.X] == [[1, 2.5], [10, 20, 30], [5]]
@@ -106,7 +112,7 @@ def test_at_least_one_attribute_and_one_parameter_that_is_not_an_asc():
     project = small()
     project['parameters'][0]['asc'] = True
     assert found(project) == [('parameters', 'no_parameters')]
-    assert ('attributes', 'no_attributes') in found({'attributes': [], 'parameters': [], 'utilities': 'V1 = 0\nV2 = 0'})
+    assert ('attributes', 'no_attributes') in found({'attributes': [], 'parameters': [], 'utilities': 'V1 = 0\nV2 = 0', 'conditions': '', 'design': design()})
 
 
 @pytest.mark.parametrize('text, code', [
@@ -165,3 +171,93 @@ def test_check_does_not_change_the_project():
     project = copy.deepcopy(EXAMPLE)
     model.check(project)
     assert project == EXAMPLE
+
+
+@pytest.mark.parametrize('text, problems', [
+    ('a1 > a2', []), ('\n a1 > a2 \n\nif a1 == 1 then a2 < 3\n', []), ('a1 == 3 & a2 == 1', []),
+    ('a1 > a2\na1 > b', [('condition_invalid', {'line': 2})]), ('a1 = a2', [('condition_invalid', {'line': 1})]),
+    ('a1 > a2\n\na1 +\nif a1 > 1', [('condition_invalid', {'line': 3}), ('condition_invalid', {'line': 4})]),
+    ('__import__("os") > 1', [('condition_invalid', {'line': 1})]),
+    ('a1 > 3', [('conditions_impossible', {})]), ('a1 > a2\na2 > a1', [('conditions_impossible', {})])])
+def test_conditions(text, problems):
+    project = small()
+    project['conditions'] = text
+    built, found_, _ = model.check(project)
+    assert [(p.code, p.values) for p in found_] == problems
+    assert all(p.field == 'conditions' for p in found_)
+    if not problems:
+        assert built.conditions == [line.strip() for line in text.splitlines() if line.strip()]
+
+
+def test_checking_conditions_does_not_change_the_random_numbers():
+    project = small()
+    project['conditions'] = 'a1 > a2'
+    np.random.seed(5)
+    expected = np.random.rand()
+    np.random.seed(5)
+    model.check(project)
+    assert np.random.rand() == expected
+
+
+@pytest.mark.parametrize('changes, problems', [
+    ({'situations': ''}, [('situations', 'required')]), ({'situations': '1'}, [('situations', 'whole_invalid')]),
+    ({'situations': '9.5'}, [('situations', 'whole_invalid')]), ({'situations': '10'}, [('situations', 'unbalanced')]),
+    ({'iterations': ''}, [('iterations', 'limit_missing')]), ({'iterations': '0'}, [('iterations', 'whole_invalid')]),
+    ({'iterations': '', 'noimprovement': '100'}, []), ({'noimprovement': '-1'}, [('noimprovement', 'whole_invalid')]),
+    ({'minutes': '0,5'}, [('minutes', 'minutes_invalid')]), ({'minutes': '0'}, [('minutes', 'minutes_invalid')]),
+    ({'iterations': '', 'minutes': '0.5'}, [('minutes', 'time_varies')]),
+    ({'seed': ''}, [('seed', 'required')]), ({'seed': '4294967296'}, [('seed', 'whole_invalid')]), ({'seed': '4294967295'}, []),
+    ({'criterion': 'db'}, [('criterion', 'std_missing')]), ({'criterion': 's'}, []), ({'criterion': 'a'}, []),
+    ({'criterion': 'c'}, [('cost', 'required'), ('wtp', 'required')]),
+    ({'criterion': 'c', 'cost': 'b', 'wtp': ['b']}, [('wtp', 'required')])])
+def test_design(changes, problems):
+    project = small()
+    project['design'] |= changes
+    built, found_, _ = model.check(project)
+    assert [(p.field, p.code) for p in found_] == [(f'design.{name}', code) for name, code in problems]
+    assert (built is None) == any(not p.warning for p in found_)
+
+
+def test_options_for_the_package():
+    project = copy.deepcopy(EXAMPLE)
+    project['parameters'][3]['std'] = '0.05'
+    project['design'] |= {'criterion': 'db', 'draws': '30', 'noimprovement': '200', 'minutes': '1.5', 'algorithm': 'rsc'}
+    built, _, _ = model.check(project)
+    assert built.situations == 18
+    assert built.options == {'algorithm': 'rsc', 'criterion': 'd', 'bayes_draws': 30, 'iter_lim': 5000,
+                             'noimprov_lim': 200, 'time_lim': 1.5, 'seed': 42}
+    project['design']['criterion'] = 'c'
+    options = model.check(project)[0].options
+    assert options['cost_param'].name == 'b_cost' and [p.name for p in options['wtp_params']] == ['b_time']
+
+
+def test_priors_equal_to_zero():
+    project = small()
+    project['parameters'][0]['prior'] = '0'
+    project['design']['criterion'] = 's'
+    assert found(project) == [('design.criterion', 'priors_zero')]
+    project = copy.deepcopy(EXAMPLE)
+    project['parameters'][3]['prior'] = '0'
+    project['design']['criterion'] = 'c'
+    assert found(project) == [('design.cost', 'cost_zero')]
+
+
+def test_too_few_situations_for_the_parameters():
+    project = copy.deepcopy(EXAMPLE)   # 4 parameters and 3 alternatives, without the ASC
+    project['parameters'].append(parameter('b_5'))
+    project['utilities'] += ' + b_5*alt1_time'
+    project['design']['situations'] = '2'
+    assert ('design.situations', 'situations_few') in found(project)
+    project['design']['situations'] = '3'
+    assert found(project) == []
+
+
+@pytest.mark.parametrize('levels, code', [(5, None), (50, 'candidates_slow'), (800, 'candidates_many')])
+def test_candidates_of_fedorov(levels, code):
+    project = small()
+    for item in project['attributes']:
+        item['levels'] = ', '.join(str(i) for i in range(levels))
+    project['design'] |= {'algorithm': 'federov', 'situations': str(levels)}
+    assert found(project) == ([('design.algorithm', code)] if code else [])
+    project['design']['algorithm'] = 'swap'
+    assert found(project) == []

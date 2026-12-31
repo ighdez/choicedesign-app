@@ -56,3 +56,17 @@ def wait_status(page, status, timeout=READY):
     expect(box).to_have_attribute('data-status', re.compile(f'^({status}|error)$'), timeout=timeout)
     if status != 'error':
         assert box.get_attribute('data-status') != 'error', page.locator('#error').inner_text()
+
+
+def model_status(page, status):
+    expect(page.locator('#model-status')).to_have_attribute('data-status', status)
+
+
+def load_example(page):
+    page.click('#example')
+    model_status(page, 'valid')
+
+
+def field(page, name):
+    """The input for a field of the project, e.g. 'design.seed'. The dots prevent using '#'."""
+    return page.locator(f'[id="{name}"]')

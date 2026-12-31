@@ -3,20 +3,22 @@
 import json
 import math
 import platform
+import time
 from dataclasses import asdict
 from importlib.metadata import version
 
-import control
 import model
+import optimise
 
 PACKAGES = ('choicedesign', 'numpy', 'pandas', 'openpyxl')
 
 
-def _event(name, perf, iteration, design=None):
+def _event(name, perf, iteration, elapsed, design=None):
     return {
         'event': name,
         'perf': float(perf) if math.isfinite(perf) else None,  # JSON has no infinity
         'iteration': int(iteration),
+        'elapsed': float(elapsed),
         'design': None if design is None else {
             'columns': list(design.columns), 'rows': design.to_numpy().tolist()},
     }
@@ -40,16 +42,23 @@ def _check(request, send):
     }))
 
 
-def _control(request, send):
+def _optimise(request, send):
     def notify(info):
-        send(json.dumps(_event(info['event'], info['perf'], info['iteration'], info['design'])))
+        send(json.dumps(_event(info['event'], info['perf'], info['iteration'], info['elapsed'], info['design'])))
 
-    design, perf, n_iter = control.run(
-        request['algorithm'], request['iterations'], request['seed'], notify)
-    send(json.dumps(_event('done', perf, n_iter, design)))
+    built, _, _ = model.check(request['project'])
+    if built is None:
+        raise ValueError('The model has problems')   # the page does not allow this
+    start = time.time()
+    try:
+        design, perf, n_iter = optimise.run(built, notify)
+    except ValueError as error:   # e.g. no rows that satisfy the conditions were found
+        send(json.dumps({'event': 'failed', 'message': str(error)}))
+        return
+    send(json.dumps(_event('done', perf, n_iter, time.time() - start, design)))
 
 
-REQUESTS = {'check': _check, 'control': _control}
+REQUESTS = {'check': _check, 'optimise': _optimise}
 
 
 def handle(text, send):

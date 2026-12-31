@@ -38,3 +38,11 @@ h3 { font-size: 1rem; margin-bottom: .3rem; }
   table.form td { display: block; }
   table.form td::before { content: attr(data-label); font-size: .875rem; }
 }
+
+/* Options of the design */
+.fields > * { flex: 1 1 10rem; min-width: 0; }
+.fields select { width: 100%; }
+fieldset { border: 1px solid var(--line); }
+#wtp-options { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
+#wtp-options label { flex: none; display: block; }
+#result-note { border-left: 4px solid var(--accent); padding-left: .8rem; }

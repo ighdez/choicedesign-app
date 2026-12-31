@@ -75,28 +75,96 @@
       <p class="names"><span data-i18n="names_parameters"></span> <span id="names-parameters"></span></p>
     </section>
 
-    <p id="model-status" role="status"></p>
-
     <section>
-      <h2 data-i18n="control_title"></h2>
-      <p data-i18n="control_help"></p>
+      <h2 id="conditions-title" data-i18n="conditions_title"></h2>
+      <p data-i18n="conditions_help"></p>
+      <textarea id="conditions" rows="4" wrap="off" spellcheck="false" autocomplete="off" aria-labelledby="conditions-title"
+        aria-describedby="conditions.problem" placeholder="alt1_cost &gt; alt2_cost&#10;if alt1_mode == 1 then alt1_cost &lt; 5"></textarea>
+      <p id="conditions.problem" class="problem" hidden></p>
+    </section>
+
+    <!-- Inputs with an id "design.x" are the field x of project.design. -->
+    <section>
+      <h2 data-i18n="design_title"></h2>
       <div class="fields">
-        <label><span data-i18n="algorithm"></span>
-          <select id="algorithm">
+        <div>
+          <label for="design.situations" data-i18n="design_situations"></label>
+          <input id="design.situations" type="text" inputmode="decimal" autocomplete="off" aria-describedby="design.situations.problem">
+          <p id="design.situations.problem" class="problem" hidden></p>
+        </div>
+        <div>
+          <label for="design.algorithm" data-i18n="design_algorithm"></label>
+          <select id="design.algorithm" aria-describedby="design.algorithm.problem">
             <option value="swap" data-i18n="algorithm_swap"></option>
             <option value="rsc" data-i18n="algorithm_rsc"></option>
             <option value="federov" data-i18n="algorithm_federov"></option>
           </select>
-        </label>
-        <label><span data-i18n="iterations"></span>
-          <input id="iterations" type="number" min="1" step="1" value="5000">
-        </label>
-        <label><span data-i18n="seed"></span>
-          <input id="seed" type="number" min="0" step="1" value="42">
-        </label>
+          <p id="design.algorithm.problem" class="problem" hidden></p>
+        </div>
+        <div>
+          <label for="design.criterion" data-i18n="design_criterion"></label>
+          <select id="design.criterion" aria-describedby="design.criterion.problem">
+            <option value="d" data-i18n="criterion_d"></option>
+            <option value="db" data-i18n="criterion_db"></option>
+            <option value="a" data-i18n="criterion_a"></option>
+            <option value="c" data-i18n="criterion_c"></option>
+            <option value="s" data-i18n="criterion_s"></option>
+          </select>
+          <p id="design.criterion.problem" class="problem" hidden></p>
+        </div>
       </div>
-      <button id="run" data-i18n="run" disabled></button>
-      <button id="stop" data-i18n="stop" disabled></button>
+      <!-- data-criterion: only shown with that criterion -->
+      <div class="fields" data-criterion="db">
+        <div>
+          <label for="design.draws" data-i18n="design_draws"></label>
+          <input id="design.draws" type="text" inputmode="decimal" autocomplete="off" aria-describedby="design.draws.problem">
+          <p id="design.draws.problem" class="problem" hidden></p>
+        </div>
+      </div>
+      <div class="fields" data-criterion="c">
+        <div>
+          <label for="design.cost" data-i18n="design_cost"></label>
+          <select id="design.cost" aria-describedby="design.cost.problem"></select>
+          <p id="design.cost.problem" class="problem" hidden></p>
+        </div>
+        <fieldset id="design.wtp" aria-describedby="design.wtp.problem">
+          <legend data-i18n="design_wtp"></legend>
+          <div id="wtp-options"></div>
+          <p id="design.wtp.problem" class="problem" hidden></p>
+        </fieldset>
+      </div>
+      <p data-i18n="limits_help"></p>
+      <div class="fields">
+        <div>
+          <label for="design.iterations" data-i18n="design_iterations"></label>
+          <input id="design.iterations" type="text" inputmode="decimal" autocomplete="off" aria-describedby="design.iterations.problem">
+          <p id="design.iterations.problem" class="problem" hidden></p>
+        </div>
+        <div>
+          <label for="design.noimprovement" data-i18n="design_noimprovement"></label>
+          <input id="design.noimprovement" type="text" inputmode="decimal" autocomplete="off" aria-describedby="design.noimprovement.problem">
+          <p id="design.noimprovement.problem" class="problem" hidden></p>
+        </div>
+        <div>
+          <label for="design.minutes" data-i18n="design_minutes"></label>
+          <input id="design.minutes" type="text" inputmode="decimal" autocomplete="off" aria-describedby="design.minutes.problem">
+          <p id="design.minutes.problem" class="problem" hidden></p>
+        </div>
+        <div>
+          <label for="design.seed" data-i18n="design_seed"></label>
+          <input id="design.seed" type="text" inputmode="decimal" autocomplete="off" aria-describedby="design.seed.problem">
+          <p id="design.seed.problem" class="problem" hidden></p>
+        </div>
+      </div>
+    </section>
+
+    <p id="model-status" role="status"></p>
+
+    <section>
+      <h2 data-i18n="result_title"></h2>
+      <button id="run" type="button" data-i18n="run" disabled></button>
+      <button id="stop" type="button" data-i18n="stop" disabled></button>
+      <p id="result-note" role="status" hidden></p>
       <dl id="progress"></dl>
       <div class="scroll"><table id="design"></table></div>
       <dl id="versions"></dl>

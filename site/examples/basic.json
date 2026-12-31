@@ -14,5 +14,10 @@
     { "name": "b_cost", "prior": "-0.1", "std": "", "asc": false },
     { "name": "b_time", "prior": "-0.02", "std": "", "asc": false }
   ],
-  "utilities": "V1 = b_mode2*(alt1_mode==2) + b_mode3*(alt1_mode==3) + b_cost*alt1_cost + b_time*alt1_time\nV2 = b_mode2*(alt2_mode==2) + b_mode3*(alt2_mode==3) + b_cost*alt2_cost + b_time*alt2_time\nV3 = asc_none"
+  "utilities": "V1 = b_mode2*(alt1_mode==2) + b_mode3*(alt1_mode==3) + b_cost*alt1_cost + b_time*alt1_time\nV2 = b_mode2*(alt2_mode==2) + b_mode3*(alt2_mode==3) + b_cost*alt2_cost + b_time*alt2_time\nV3 = asc_none",
+  "conditions": "if alt1_mode == 3 then alt1_cost == 0\nif alt2_mode == 3 then alt2_cost == 0",
+  "design": {
+    "situations": "18", "algorithm": "swap", "criterion": "d", "draws": "100", "cost": "b_cost", "wtp": ["b_time"],
+    "iterations": "5000", "noimprovement": "", "minutes": "", "seed": "42"
+  }
 }

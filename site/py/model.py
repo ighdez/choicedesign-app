@@ -4,7 +4,11 @@ A project is a dict with text exactly as it was typed::
 
     {'attributes': [{'name': 'alt1_cost', 'levels': '0, 3, 5', 'labels': ''}, ...],
      'parameters': [{'name': 'b_cost', 'prior': '-0.1', 'std': '', 'asc': False}, ...],
-     'utilities': 'V1 = b_cost * alt1_cost\\nV2 = b_cost * alt2_cost'}
+     'utilities': 'V1 = b_cost * alt1_cost\\nV2 = b_cost * alt2_cost',
+     'conditions': 'alt1_cost > 0',                    # one per line, can be empty
+     'design': {'situations': '18', 'algorithm': 'swap', 'criterion': 'd', 'draws': '100',
+                'cost': 'b_cost', 'wtp': ['b_time'],   # only for the C criterion
+                'iterations': '5000', 'noimprovement': '', 'minutes': '', 'seed': '42'}}
 
 Each attribute is one column of the design. Nothing is assumed about which
 alternatives it belongs to: that depends only on where the utilities use it.
@@ -19,10 +23,19 @@ import re
 import unicodedata
 from dataclasses import dataclass, field
 
+import numpy as np
+from choicedesign.design import EffDesign
 from choicedesign.expressions import ASC, Attribute, Parameter
 from choicedesign.parsing import parse_utility
 
 MAX_NAME = 50
+MAX_SITUATIONS = 10_000
+MAX_SEED = 2**32 - 1            # limit of numpy
+SLOW_CANDIDATES = 2_000         # Fedorov tries every candidate in each iteration
+MAX_CANDIDATES = 500_000        # more could fill the memory of the browser
+SAMPLE = 20_000                 # combinations tried to see if the conditions can be satisfied
+ALGORITHMS = ('swap', 'rsc', 'federov')
+CRITERIA = ('d', 'db', 'a', 'c', 's')   # 'db' is the Bayesian D-error
 RESERVED = {'CS', 'Block', 'exp', 'log'}  # columns added by the package, and functions
 _NUMBER = re.compile(r'[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?', re.ASCII)
 _UTILITY = re.compile(r'\s*V(\d+)\s*=(?!=)', re.ASCII)         # start of a line
@@ -36,6 +49,7 @@ class Problem:
     code: str
     values: dict = field(default_factory=dict)
     detail: str = ''  # message from choicedesign, in English
+    warning: bool = False   # shown, but the model can be used
 
 
 @dataclass
@@ -44,6 +58,9 @@ class Model:
     parameters: list
     V: dict
     labels: dict      # {attribute name: {level: label}}
+    conditions: list  # texts
+    situations: int
+    options: dict     # arguments for EffDesign.optimise
 
 
 def check(project):
@@ -57,7 +74,13 @@ def check(project):
     X, labels = _read_attributes(project['attributes'], names, problems)
     parameters = _read_parameters(project['parameters'], names, problems)
     V, understood = _read_utilities(project['utilities'], names, X, parameters, problems)
-    model = None if problems else Model(list(X.values()), list(parameters.values()), V, labels)
+    # Some checks need to know the levels
+    levels_correct = not any(p.field.startswith('attributes') and p.field.endswith('levels') for p in problems)
+    conditions = _read_conditions(project['conditions'], X, levels_correct, problems)
+    situations, options = _read_design(project['design'], X, levels_correct, parameters, V, problems)
+    model = None
+    if all(problem.warning for problem in problems):
+        model = Model(list(X.values()), list(parameters.values()), V, labels, conditions, situations, options)
     return model, problems, understood
 
 
@@ -201,3 +224,128 @@ def _read_utilities(text, names, X, parameters, problems):
             if name not in used:
                 problems.append(Problem(f'{where}.name', 'unused', {'name': name}))
     return V, understood
+
+
+def _read_conditions(text, X, levels_correct, problems):
+    """Return the conditions, one per line."""
+    conditions, correct = [], True
+    attributes = list(X.values())
+    for number, line in enumerate(text.splitlines(), start=1):
+        condition = line.strip()
+        if not condition:
+            continue
+        try:
+            _compile([condition], attributes)
+        except ValueError as error:
+            problems.append(Problem('conditions', 'condition_invalid', {'line': number}, str(error)))
+            correct = False
+        conditions.append(condition)
+    if conditions and correct and levels_correct and not _can_be_satisfied(conditions, attributes):
+        problems.append(Problem('conditions', 'conditions_impossible'))
+    return conditions
+
+
+def _compile(conditions, attributes):
+    """Conditions as functions of the design. With no rows, nothing else is generated."""
+    empty = EffDesign(X=attributes, ncs=0)
+    empty.gen_initdesign(cond=conditions)
+    return empty.cond_callables
+
+
+def _can_be_satisfied(conditions, attributes):
+    """Try every combination of levels or, if there are too many, a sample of them."""
+    sizes = [len(x.levels) for x in attributes]
+    total = math.prod(sizes)
+    if total <= SAMPLE:
+        positions = np.unravel_index(np.arange(total), sizes)
+    else:
+        rng = np.random.default_rng(0)   # its own generator: does not affect the seed of the design
+        positions = [rng.integers(size, size=SAMPLE) for size in sizes]
+    rows = np.column_stack([np.array(x.levels)[i] for x, i in zip(attributes, positions)])
+    with np.errstate(all='ignore'):      # e.g. a division by a level equal to 0
+        return bool(np.all([check(rows) for check in _compile(conditions, attributes)], axis=0).any())
+
+
+def _whole(text, low, high):
+    """Whole number between two limits, or None."""
+    text = text.strip()
+    value = int(text) if re.fullmatch(r'\d{1,15}', text, re.ASCII) else -1
+    return value if low <= value <= high else None
+
+
+def _read_design(design, X, levels_correct, parameters, V, problems):
+    """Return the number of choice situations and the arguments for EffDesign.optimise."""
+    def problem(name, code, values=None, warning=False):
+        problems.append(Problem(f'design.{name}', code, values or {}, warning=warning))
+
+    def whole(name, low, high, required=True):
+        if not design[name].strip():
+            if required:
+                problem(name, 'required')
+            return None
+        value = _whole(design[name], low, high)
+        if value is None:
+            problem(name, 'whole_invalid', {'min': low, 'max': high})
+        return value
+
+    situations = whole('situations', 2, MAX_SITUATIONS)
+    estimated = [p for p in parameters.values() if not isinstance(p, ASC)]
+    if situations:
+        _check_size(situations, X if levels_correct else {}, estimated, V, problem)
+
+    options = {'algorithm': design['algorithm'], 'criterion': design['criterion']}
+    if options['algorithm'] not in ALGORITHMS or options['criterion'] not in CRITERIA:
+        raise ValueError('Unknown algorithm or criterion')   # the page never sends this
+    if options['algorithm'] == 'federov':
+        candidates = math.prod(len(x.levels) for x in X.values())
+        if candidates > MAX_CANDIDATES:
+            problem('algorithm', 'candidates_many', {'candidates': candidates, 'max': MAX_CANDIDATES})
+        elif candidates > SLOW_CANDIDATES:
+            problem('algorithm', 'candidates_slow', {'candidates': candidates}, warning=True)
+
+    if options['criterion'] == 'db':
+        options |= {'criterion': 'd', 'bayes_draws': whole('draws', 1, 100_000)}
+        if not any(p.prior_std for p in estimated):
+            problem('criterion', 'std_missing')
+    elif options['criterion'] == 'c':
+        options |= _read_wtp(design, estimated, problem)
+    elif options['criterion'] == 's' and estimated and all(p.prior == 0 for p in estimated):
+        problem('criterion', 'priors_zero')
+
+    options['iter_lim'] = whole('iterations', 1, 10**12, required=False)
+    options['noimprov_lim'] = whole('noimprovement', 1, 10**12, required=False)
+    options['time_lim'] = _number(design['minutes'].strip())
+    if design['minutes'].strip():
+        if options['time_lim'] is None or options['time_lim'] <= 0:
+            problem('minutes', 'minutes_invalid')
+        else:
+            problem('minutes', 'time_varies', warning=True)
+    if not any(design[name].strip() for name in ('iterations', 'noimprovement', 'minutes')):
+        problem('iterations', 'limit_missing')
+    options['seed'] = whole('seed', 0, MAX_SEED)
+    return situations, options
+
+
+def _check_size(situations, X, estimated, V, problem):
+    # Each choice situation gives as many comparisons as alternatives minus one.
+    # With fewer comparisons than parameters, the error is infinite for any design.
+    if V and len(V) > 1:
+        least = max(2, math.ceil(len(estimated) / (len(V) - 1)))
+        if situations < least:
+            return problem('situations', 'situations_few', {'min': least})
+    unbalanced = [x.name for x in X.values() if situations % len(x.levels)]
+    if unbalanced:
+        problem('situations', 'unbalanced', {'names': ', '.join(unbalanced)}, warning=True)
+
+
+def _read_wtp(design, estimated, problem):
+    by_name = {p.name: p for p in estimated}
+    cost = by_name.get(design['cost'])
+    others = [by_name[name] for name in design['wtp'] if name in by_name and name != design['cost']]
+    if cost is None:
+        problem('cost', 'required')
+    elif cost.prior == 0:
+        problem('cost', 'cost_zero')
+    if not others:
+        problem('wtp', 'required')
+    return {'cost_param': cost, 'wtp_params': others}

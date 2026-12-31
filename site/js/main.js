@@ -8,17 +8,13 @@ import { language, savedLanguage, setLanguage, t } from "./i18n.js";
 const $ = id => document.getElementById(id);
 
 const state = {
-  status: "loading",   // loading, ready, running, done, stopping, stopped or error
+  status: "loading",   // loading, ready, running, done, failed, stopping, stopped or error
   error: "",           // technical detail, as sent by the engine
-  invalid: false,      // the form has values that cannot be used
   versions: {},
-  initial: undefined,  // D-errors: undefined = none yet, null = infinite
-  current: undefined,
-  iteration: undefined,
-  design: null,        // {columns: [...], rows: [[...], ...]}
-  problems: null,      // what has to be fixed in the model; null = not checked yet
+  problems: null,      // what the user should look at; null = the model has not been checked yet
   utilities: [],       // [{name, text}], as Python understood them
-  summary: null,       // {alternatives, attributes, parameters} of a valid model
+  summary: null,       // {alternatives, attributes, parameters}; null if the model cannot be used
+  result: null,        // the last optimisation, see run()
 };
 
 const engine = new Engine(event => {
@@ -36,12 +32,18 @@ const engine = new Engine(event => {
     engine.stop();
     state.status = "error";
     state.error = event.message;
+  } else if (event.event === "failed") {
+    state.status = "failed";
+    state.error = event.message;
   } else {
-    if (event.event === "start") state.initial = event.perf;
+    // start, improvement, progress or done
+    const { result } = state;
+    if (event.event === "start") result.initial = event.perf;
     if (event.event === "done") state.status = "done";
-    state.current = event.perf;
-    state.iteration = event.iteration;
-    if (event.design) state.design = event.design;
+    result.current = event.perf;
+    result.iteration = event.iteration;
+    result.elapsed = event.elapsed;
+    if (event.design) result.design = event.design;
   }
   render();
 });
@@ -69,14 +71,25 @@ async function loadExample() {
 }
 
 function modelStatus() {
-  if (!state.problems) return ["checking", t("model_checking")];
-  if (state.problems.length) return ["incomplete", t("model_incomplete", { count: state.problems.length })];
-  return ["valid", t("model_valid", state.summary)];
+  if (!state.problems) return ["checking", state.status === "running" ? t("model_waiting") : t("model_checking")];
+  if (state.summary) return ["valid", t("model_valid", state.summary)];
+  return ["incomplete", t("model_incomplete", { count: state.problems.filter(problem => !problem.warning).length })];
 }
 
-function number(value, digits = 0) {
-  if (value === null) return t("infinite");
-  return new Intl.NumberFormat(language, { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+const number = (value, options) => new Intl.NumberFormat(language, options).format(value);
+
+// Value of the criterion. The engine sends null when it is infinite.
+const criterionValue = value => value === null
+  ? t("infinite") : number(value, { minimumSignificantDigits: 6, maximumSignificantDigits: 6 });
+
+// What the user should know about the result: [kind, text], or null.
+function resultNote() {
+  const { result, status } = state;
+  if (status === "failed") return ["failed", t("result_failed")];
+  if (!result || result.initial === undefined) return null;
+  if (JSON.stringify(form.project) !== result.project) return ["outdated", t("result_outdated")];
+  if (result.current === null && ["done", "stopped"].includes(status)) return ["infinite", t("result_infinite")];
+  return null;
 }
 
 function make(tag, text) {
@@ -101,25 +114,33 @@ function render() {
   $("understood").classList.toggle("old", !state.problems);
   $("understood-box").hidden = state.utilities.length === 0;
   fillList($("understood"), state.utilities.map(({ name, text }) => [`${name} =`, text ?? t("understood_not")]));
-  $("error").textContent = state.invalid ? t("error_input") : state.error;
+  $("error").textContent = state.error;
   $("error").hidden = !$("error").textContent;
   $("retry").hidden = status !== "error";
-  $("run").disabled = !["ready", "done", "stopped"].includes(status);
+  $("run").disabled = !state.summary || !["ready", "done", "failed", "stopped"].includes(status);
   $("stop").disabled = status !== "running";
   fillList($("versions"), Object.entries(state.versions));
 
-  fillList($("progress"), state.initial === undefined ? [] : [
-    [t("initial_error"), number(state.initial, 5)],
-    [t("current_error"), number(state.current, 5)],
-    [t("iteration"), number(state.iteration)],
+  const note = resultNote();
+  $("result-note").hidden = !note;
+  $("result-note").dataset.kind = note?.[0] ?? "";
+  $("result-note").textContent = note?.[1] ?? "";
+
+  const { result } = state;
+  const criterion = result && { criterion: t(`error_${result.criterion}`) };
+  fillList($("progress"), !result || result.initial === undefined ? [] : [
+    [t("initial_error", criterion), criterionValue(result.initial)],
+    [t("current_error", criterion), criterionValue(result.current)],
+    [t("iteration"), number(result.iteration)],
+    [t("elapsed"), number(result.elapsed, { style: "unit", unit: "second", maximumFractionDigits: 1 })],
   ]);
-  renderDesign();
+  renderDesign(result?.design ?? null);
 }
 
 let shownDesign = null;
-function renderDesign() {
-  if (state.design === shownDesign) return;   // rebuilding the table is the slow part
-  shownDesign = state.design;
+function renderDesign(design) {
+  if (design === shownDesign) return;   // rebuilding the table is the slow part
+  shownDesign = design;
   if (!shownDesign) return $("design").replaceChildren();
   const row = (tag, values) => {
     const tr = document.createElement("tr");
@@ -133,14 +154,18 @@ function renderDesign() {
 }
 
 function run() {
-  const iterations = $("iterations").valueAsNumber;
-  const seed = $("seed").valueAsNumber;
-  state.invalid = !(Number.isSafeInteger(iterations) && iterations >= 1
-    && Number.isInteger(seed) && seed >= 0 && seed <= 4294967295);
-  if (!state.invalid) {
-    Object.assign(state, { status: "running", error: "", initial: undefined, design: null });
-    engine.send({ type: "control", algorithm: $("algorithm").value, iterations, seed });
-  }
+  state.status = "running";
+  state.error = "";
+  state.result = {
+    project: JSON.stringify(form.project),   // to know later if the form has changed
+    criterion: form.project.design.criterion,
+    initial: undefined,   // values of the criterion: undefined = none yet, null = infinite
+    current: undefined,
+    iteration: 0,
+    elapsed: 0,
+    design: null,         // {columns: [...], rows: [[...], ...]}
+  };
+  engine.send({ type: "optimise", project: form.project });
   render();
 }
 
@@ -169,10 +194,6 @@ $("run").addEventListener("click", run);
 $("stop").addEventListener("click", stop);
 $("retry").addEventListener("click", retry);
 $("language").addEventListener("change", () => changeLanguage($("language").value));
-// Fedorov takes about half a second per iteration, so it starts from a much lower number.
-$("algorithm").addEventListener("change", () => {
-  $("iterations").value = $("algorithm").value === "federov" ? 10 : 5000;
-});
 
 engine.start();
 await changeLanguage(savedLanguage());

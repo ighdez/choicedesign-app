@@ -1,6 +1,7 @@
 // Talks to Python, which runs in a Web Worker: a background thread, so the page never freezes.
 // The two sides only exchange messages. The page sends a request; the worker answers with
-// events: {event: "ready" | "start" | "improvement" | "progress" | "done" | "checked" | "error", ...}.
+// events: {event: "ready" | "start" | "improvement" | "progress" | "done" | "failed" |
+// "checked" | "error", ...}.
 
 export class Engine {
   #worker = null;   // "#" marks a private field, like a leading underscore in Python
