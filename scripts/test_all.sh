@@ -15,6 +15,7 @@ run steps2 tests/test_steps.py -k "not nothing" & tests="$tests $!"
 run downloads tests/test_downloads.py & tests="$tests $!"
 run mirror1 tests/test_mirror.py -k "swap or rsc" & tests="$tests $!"
 run mirror2 tests/test_mirror.py -k federov & tests="$tests $!"
+run ngene tests/test_ngene.py & tests="$tests $!"
 wait $tests
-for name in local form1 form2 page1 page2 steps1 steps2 downloads mirror1 mirror2; do echo "== $name"; tail -n 25 "$logs/$name"; done
+for name in local form1 form2 page1 page2 steps1 steps2 downloads mirror1 mirror2 ngene; do echo "== $name"; tail -n 25 "$logs/$name"; done
 [ ! -e "$logs/failed" ]

@@ -61,10 +61,10 @@
       "sha256": "b8249d6450146e0b61e6d710dc02ebb35a904796c4c2f97fe87d4ac5872db36a"
     },
     {
-      "name": "choicedesign-1.3.1-py3-none-any.whl",
-      "version": "1.3.1",
-      "url": "https://files.pythonhosted.org/packages/23/7c/a6900cb5d04399c451fa602338678a39583c8c4c59ae5c91c0254110a8a4/choicedesign-1.3.1-py3-none-any.whl",
-      "sha256": "8719b5394cb6c8e77469d608adb758f51a6030fe3912c66dab85a4b7b6840e68",
+      "name": "choicedesign-1.4.0-py3-none-any.whl",
+      "version": "1.4.0",
+      "url": "https://files.pythonhosted.org/packages/d8/2a/cb3958d6c9c6eea32f46e3e83a37011a6272efb14e5544a5c17f68fec90f/choicedesign-1.4.0-py3-none-any.whl",
+      "sha256": "9aa1967c6366767ff17a44c7695dffb08d5d4b0dcacc50d7854474ad17360110",
       "install": true
     },
     {

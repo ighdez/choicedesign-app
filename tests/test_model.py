@@ -243,13 +243,35 @@ def test_priors_equal_to_zero():
 
 
 def test_too_few_situations_for_the_parameters():
-    project = copy.deepcopy(EXAMPLE)   # 4 parameters and 3 alternatives, without the ASC
-    project['parameters'].append(parameter('b_5'))
-    project['utilities'] += ' + b_5*alt1_time'
+    project = copy.deepcopy(EXAMPLE)   # 5 parameters, counting the ASC, and 3 alternatives
     project['design'] |= {'situations': '2', 'blocks': ''}
     assert ('design.situations', 'situations_few') in found(project)
     project['design']['situations'] = '3'
     assert found(project) == []
+
+
+@pytest.mark.parametrize('utilities, correct', [
+    ('V1 = c1 + b*a1\nV2 = c2 + b*a2', False),              # one constant in each alternative
+    ('V1 = c1 + c2 + b*a1\nV2 = b*a2', False),              # two constants with the same effect
+    ('V1 = c1 + b*a1\nV2 = c1 + b*a2\nV3 = c2', False),     # every alternative has one
+    ('V1 = c1 + b*a1\nV2 = c1 + b*a2\nV3 = 0*c2 + c2 - c2', False),
+    ('V1 = c1 + b*a1\nV2 = b*a2\nV3 = c2', True),
+    ('V1 = c1 + b*a1\nV2 = c1 + b*a2\nV3 = c1 + c2', False),
+    ('V1 = c1 + b*a1\nV2 = c2 + b*a2\nV3 = 0', True),
+    ('V1 = c1 + b*a1\nV2 = c2*a2 + b*a2**2', True),         # its effect depends on the design
+])
+def test_constants_that_cannot_be_estimated(utilities, correct):
+    project = small()
+    project['parameters'] += [parameter('c1', asc=True), parameter('c2', asc=True)]
+    project['utilities'] = utilities
+    assert found(project) == ([] if correct else [('parameters', 'constants_many')])
+
+
+def test_wrong_utilities_do_not_blame_the_constants():
+    project = small()
+    project['parameters'] += [parameter('c1', asc=True), parameter('c2', asc=True)]
+    project['utilities'] = 'V1 = c1 + b*a1\nV2 = c2 + b*a2\nV3 = other'
+    assert found(project) == [('utilities', 'utility_invalid')]
 
 
 @pytest.mark.parametrize('levels, code', [(5, None), (50, 'candidates_slow'), (800, 'candidates_many')])

@@ -25,6 +25,7 @@ import unicodedata
 from dataclasses import dataclass, field
 
 import numpy as np
+import pandas as pd
 from choicedesign.design import EffDesign
 from choicedesign.expressions import ASC, Attribute, Parameter
 from choicedesign.parsing import parse_utility
@@ -81,6 +82,8 @@ def check(project):
     V, used, understood = _read_utilities(project['utilities'], names, X, parameters, problems)
     # Some checks need to know the levels
     levels_correct = not any(p.field.startswith('attributes') and p.field.endswith('levels') for p in problems)
+    if levels_correct and not any(p.field == 'utilities' for p in problems):
+        _check_constants(X, parameters, V, problems)
     titles = _read_titles(project['attributes'], names, used, problems)
     conditions = _read_conditions(project['conditions'], X, levels_correct, problems)
     situations, blocks, options = _read_design(project['design'], X, levels_correct, parameters, V, problems)
@@ -240,6 +243,26 @@ def _read_utilities(text, names, X, parameters, problems):
     return V, used, understood
 
 
+def _check_constants(X, parameters, V, problems):
+    """Only differences between alternatives can be estimated, e.g. not one constant in each of them.
+
+    Otherwise the error is infinite for any design.
+    """
+    constants = [p for p in parameters.values() if isinstance(p, ASC)]
+    if not constants or len(V) < 2:
+        return
+    rng = np.random.default_rng(0)   # its own generator: does not affect the seed of the design
+    rows = pd.DataFrame({x.name: rng.choice(x.levels, 200) for x in X.values()}, index=range(200))
+    effects = np.empty((len(V), 200, len(constants)))   # of each constant on each utility
+    with np.errstate(all='ignore'):
+        for j, utility in enumerate(V.values()):
+            for k, constant in enumerate(constants):
+                effects[j, :, k] = utility.differentiate(constant).evaluate(rows)
+    differences = (effects[1:] - effects[0]).reshape(-1, len(constants))
+    if np.isfinite(differences).all() and np.linalg.matrix_rank(differences) < len(constants):
+        problems.append(Problem('parameters', 'constants_many', {'names': ', '.join(p.name for p in constants)}))
+
+
 def _read_titles(items, names, used, problems):
     """Names shown to respondents. Attributes of several alternatives share the same one."""
     titles = {}
@@ -321,7 +344,7 @@ def _read_design(design, X, levels_correct, parameters, V, problems):
     situations = whole('situations', 2, MAX_SITUATIONS)
     estimated = [p for p in parameters.values() if not isinstance(p, ASC)]
     if situations:
-        _check_size(situations, X if levels_correct else {}, estimated, V, problem)
+        _check_size(situations, X if levels_correct else {}, len(parameters), V, problem)
 
     blocks = None
     if design['blocks'].strip():
@@ -362,11 +385,11 @@ def _read_design(design, X, levels_correct, parameters, V, problems):
     return situations, None if blocks == 1 else blocks, options
 
 
-def _check_size(situations, X, estimated, V, problem):
+def _check_size(situations, X, n_parameters, V, problem):
     # Each choice situation gives as many comparisons as alternatives minus one.
-    # With fewer comparisons than parameters, the error is infinite for any design.
+    # With fewer comparisons than parameters, including the ASCs, the error is infinite for any design.
     if V and len(V) > 1:
-        least = max(2, math.ceil(len(estimated) / (len(V) - 1)))
+        least = max(2, math.ceil(n_parameters / (len(V) - 1)))
         if situations < least:
             return problem('situations', 'situations_few', {'min': least})
     unbalanced = [x.name for x in X.values() if situations % len(x.levels)]
