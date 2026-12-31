@@ -1,0 +1,58 @@
+import json
+import re
+from html.parser import HTMLParser
+
+from playwright.sync_api import expect
+
+from conftest import ROOT, wait_status
+
+SITE = ROOT / 'site'
+TEXTS = {code: json.loads((SITE / 'i18n' / f'{code}.json').read_text()) for code in ('en', 'es')}
+
+
+def test_languages_have_the_same_keys_and_no_empty_text():
+    assert TEXTS['en'].keys() == TEXTS['es'].keys()
+    assert all(text.strip() for texts in TEXTS.values() for text in texts.values())
+
+
+def test_every_key_is_used_and_exists():
+    html = (SITE / 'index.html').read_text()
+    main = (SITE / 'js' / 'main.js').read_text()
+    used = set(re.findall(r'data-i18n="(\w+)"', html)) | set(re.findall(r'\bt\("(\w+)"\)', main))
+    status = {k for k in TEXTS['en'] if k.startswith('status_')}
+    assert used | status == TEXTS['en'].keys()
+    assert {f'status_{s}' for s in re.findall(r'status(?:: | = |.*\? |.*: )"(\w+)"', main)} <= status
+
+
+def test_html_has_no_text_outside_the_language_files():
+    class Reader(HTMLParser):
+        stack, found = [], set()
+
+        def handle_starttag(self, tag, attrs):
+            self.stack.append(tag)
+
+        def handle_endtag(self, tag):
+            while self.stack and self.stack.pop() != tag:
+                pass
+
+        def handle_data(self, data):
+            if data.strip():
+                self.found.add((self.stack[-1], data.strip()))
+
+    reader = Reader()
+    reader.feed((SITE / 'index.html').read_text())
+    assert reader.found == {('title', 'ChoiceDesign'), ('h1', 'ChoiceDesign'), ('option', 'English'),
+                            ('option', 'Español'), ('noscript', 'This page needs JavaScript.')}
+
+
+def test_language_switch_is_remembered(page):
+    expect(page.locator('html')).to_have_attribute('lang', 'en')
+    expect(page.locator('#run')).to_have_text('Optimise')
+    page.select_option('#language', 'es')
+    expect(page.locator('#run')).to_have_text('Optimizar')
+    expect(page.locator('#status')).to_have_text('Listo')
+    page.reload()
+    wait_status(page, 'ready')
+    expect(page.locator('html')).to_have_attribute('lang', 'es')
+    expect(page.locator('#language')).to_have_value('es')
+    expect(page.locator('#run')).to_have_text('Optimizar')

@@ -1,0 +1,54 @@
+import re
+import sys
+import threading
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT / 'scripts'), str(ROOT / 'site' / 'py')]
+
+from serve import make_server  # noqa: E402
+
+READY = 60_000  # ms allowed for Python to load
+
+
+@pytest.fixture(scope='session')
+def base_url():
+    server = make_server()
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f'http://127.0.0.1:{server.server_port}/'
+    server.shutdown()
+
+
+@pytest.fixture(scope='session')
+def browser():
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel='chrome')  # the installed Chrome
+        yield browser
+        browser.close()
+
+
+@pytest.fixture
+def context(browser):
+    context = browser.new_context()
+    yield context
+    context.close()
+
+
+@pytest.fixture
+def page(context, base_url):
+    """The page with Python loaded. Fails if the browser console shows an error."""
+    page = context.new_page()
+    errors = []
+    page.on('console', lambda m: errors.append(m.text) if m.type == 'error' else None)
+    page.on('pageerror', lambda e: errors.append(str(e)))
+    page.goto(base_url)
+    wait_status(page, 'ready')
+    yield page
+    assert errors == []
+
+
+def wait_status(page, status, timeout=READY):
+    expect(page.locator('#status')).to_have_attribute('data-status', re.compile(f'^({status})$'), timeout=timeout)

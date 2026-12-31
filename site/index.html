@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Only files from this site may be loaded. "wasm-unsafe-eval" is what lets the browser run Pyodide.
+       "blob:" is needed by js/engine.js, which explains why. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ChoiceDesign</title>
+  <link rel="icon" href="favicon.svg">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <!-- Elements with data-i18n are empty here: js/i18n.js fills them from i18n/*.json. -->
+  <header>
+    <h1>ChoiceDesign</h1>
+    <label><span data-i18n="language"></span>
+      <select id="language">
+        <option value="en" lang="en">English</option>
+        <option value="es" lang="es">Español</option>
+      </select>
+    </label>
+  </header>
+  <main>
+    <p data-i18n="intro"></p>
+
+    <section>
+      <h2 data-i18n="engine_title"></h2>
+      <p id="status" role="status"></p>
+      <p id="error" role="alert" hidden></p>
+      <button id="retry" data-i18n="retry" hidden></button>
+      <dl id="versions"></dl>
+    </section>
+
+    <section>
+      <h2 data-i18n="control_title"></h2>
+      <p data-i18n="control_help"></p>
+      <div class="fields">
+        <label><span data-i18n="algorithm"></span>
+          <select id="algorithm">
+            <option value="swap" data-i18n="algorithm_swap"></option>
+            <option value="rsc" data-i18n="algorithm_rsc"></option>
+            <option value="federov" data-i18n="algorithm_federov"></option>
+          </select>
+        </label>
+        <label><span data-i18n="iterations"></span>
+          <input id="iterations" type="number" min="1" step="1" value="5000">
+        </label>
+        <label><span data-i18n="seed"></span>
+          <input id="seed" type="number" min="0" step="1" value="42">
+        </label>
+      </div>
+      <button id="run" data-i18n="run" disabled></button>
+      <button id="stop" data-i18n="stop" disabled></button>
+      <dl id="progress"></dl>
+      <div class="scroll"><table id="design"></table></div>
+    </section>
+  </main>
+  <footer>
+    <p><span data-i18n="licence"></span> <a href="THIRD_PARTY.txt" data-i18n="third_party"></a></p>
+  </footer>
+  <noscript>This page needs JavaScript.</noscript>
+</body>
+</html>
