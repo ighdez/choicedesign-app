@@ -8,7 +8,7 @@ import pytest
 from playwright.sync_api import expect
 
 import model
-from conftest import ROOT, field, load_example, model_status, wait_status
+from conftest import click, field, load_example, model_status, ROOT, show, wait_status, write
 
 EXAMPLE = json.loads((ROOT / 'site' / 'examples' / 'basic.json').read_text())
 TEXTS = {code: json.loads((ROOT / 'site' / 'i18n' / f'{code}.json').read_text()) for code in ('en', 'es')}
@@ -19,17 +19,17 @@ def write_example(page):
     for group in ('attributes', 'parameters'):
         for i, item in enumerate(EXAMPLE[group]):
             if i:
-                page.click(f'#add-{group}')
+                click(page, f'#add-{group}')
             for key, value in item.items():
                 box = field(page, f'{group}.{i}.{key}')
                 if key == 'asc':
                     box.set_checked(value)
                 elif value:
                     box.fill(value)
-    page.fill('#utilities', EXAMPLE['utilities'])
+    write(page, '#utilities', EXAMPLE['utilities'])
     for i, name in enumerate(EXAMPLE['alternatives']):   # they appear when the utilities are understood
         field(page, f'alternatives.{i}').fill(name)
-    page.fill('#conditions', EXAMPLE['conditions'])
+    write(page, '#conditions', EXAMPLE['conditions'])
     field(page, 'design.criterion').select_option('c')   # shows the options for this criterion
     field(page, 'design.cost').select_option(EXAMPLE['design']['cost'])
     for name in EXAMPLE['design']['wtp']:
@@ -89,7 +89,7 @@ REQUESTS['values'] = _values
 
 def test_problems_appear_in_their_field_and_language(page):
     load_example(page)
-    expect(page.locator('.problem:visible')).to_have_count(0)
+    expect(page.locator('.problem:not([hidden])')).to_have_count(0)
 
     field(page, 'attributes.1.name').fill('alt1 cost')
     field(page, 'attributes.2.levels').fill('10, x')
@@ -112,7 +112,7 @@ def test_problems_appear_in_their_field_and_language(page):
     field(page, 'attributes.2.levels').fill('10, 20')
     field(page, 'parameters.3.prior').fill('-0.1')
     model_status(page, 'valid')
-    expect(page.locator('.problem:visible')).to_have_count(0)
+    expect(page.locator('.problem:not([hidden])')).to_have_count(0)
 
 
 def test_what_was_understood_is_shown(page):
@@ -120,24 +120,26 @@ def test_what_was_understood_is_shown(page):
     load_example(page)
     expect(page.locator('#understood dt')).to_have_text(['V1 =', 'V2 =', 'V3 ='])
     expect(page.locator('#understood dd').nth(2)).to_have_text('asc_none')
-    page.fill('#utilities', 'V1 = b_cost*alt1_cost /\nV2 = b_cost*alt2_cost/2')
+    write(page, '#utilities', 'V1 = b_cost*alt1_cost /\nV2 = b_cost*alt2_cost/2')
     expect(page.locator('#understood dd')).to_have_text(['(cannot be read)', 'b_cost * alt2_cost / 2'])
     expect(page.locator('[id="utilities.problem"]')).to_contain_text('V1 ends with “/”')
 
 
 def test_unused_names_block_the_model(page):
     load_example(page)
-    page.click('#add-attributes')
+    click(page, '#add-attributes')
     field(page, 'attributes.6.name').fill('extra')
     field(page, 'attributes.6.levels').fill('1, 2')
     model_status(page, 'incomplete')
     expect(field(page, 'attributes.6.name.problem')).to_contain_text('not used')
+    show(page, '#attributes')
     page.locator('#attributes tr').nth(6).get_by_role('button').click()
     model_status(page, 'valid')
 
 
 def test_removing_a_row_keeps_the_others(page):
     load_example(page)
+    show(page, '#attributes')
     page.locator('#attributes tr').nth(0).get_by_role('button').click()
     names = page.eval_on_selector_all('#attributes input[id$=name]', 'inputs => inputs.map(i => i.value)')
     assert names == [a['name'] for a in EXAMPLE['attributes'][1:]]
@@ -146,8 +148,9 @@ def test_removing_a_row_keeps_the_others(page):
 
 def test_names_are_inserted_at_the_cursor(page):
     load_example(page)
-    page.fill('#utilities', 'V1 = *2')
+    write(page, '#utilities', 'V1 = *2')
     page.evaluate('document.getElementById("utilities").setSelectionRange(5, 5)')
+    show(page, '#utilities')
     page.locator('#names-parameters').get_by_role('button', name='b_cost').click()
     expect(page.locator('#utilities')).to_have_value('V1 = b_cost*2')
     page.keyboard.type('1')
@@ -192,7 +195,7 @@ def test_html_is_shown_as_text(page):
     load_example(page)
     field(page, 'attributes.0.name').fill(attack)
     field(page, 'attributes.1.levels').fill(attack)
-    page.fill('#utilities', f'V1 = {attack}\nV2 = 0')
+    write(page, '#utilities', f'V1 = {attack}\nV2 = 0')
     expect(field(page, 'attributes.1.levels.problem')).to_contain_text(attack)
     expect(page.locator('#names-attributes button').first).to_have_text(attack)
     expect(page.locator('[id="utilities.problem"] small')).to_contain_text('Cannot parse')
@@ -203,12 +206,12 @@ def test_html_is_shown_as_text(page):
 def test_model_is_checked_after_stopping(page):
     load_example(page)
     field(page, 'design.iterations').fill('100000000')
-    page.click('#run')
+    click(page, '#run')
     wait_status(page, 'running')
     field(page, 'attributes.0.levels').fill('1, 2')
     model_status(page, 'checking')   # Python is busy
     expect(page.locator('#model-status')).to_have_text(TEXTS['en']['model_waiting'])
-    page.click('#stop')
+    click(page, '#stop')
     wait_status(page, 'stopped')
     model_status(page, 'incomplete')   # there are three labels for two levels
     expect(field(page, 'attributes.0.labels.problem')).to_contain_text('one label per level')
@@ -216,14 +219,14 @@ def test_model_is_checked_after_stopping(page):
 
 def test_condition_problems_show_the_line(page):
     load_example(page)
-    page.fill('#conditions', 'alt1_cost >= alt2_cost\n\nalt1_cots > 0')
+    write(page, '#conditions', 'alt1_cost >= alt2_cost\n\nalt1_cots > 0')
     problem = field(page, 'conditions.problem')
     expect(problem.locator('span')).to_contain_text('line 3')
     expect(problem.locator('small')).to_contain_text("Did you mean 'alt1_cost'")
-    page.fill('#conditions', 'alt1_cost > 100')
+    write(page, '#conditions', 'alt1_cost > 100')
     expect(problem).to_have_text(TEXTS['en']['problem_conditions_impossible'])
     expect(page.locator('#run')).to_be_disabled()
-    page.fill('#conditions', '')
+    write(page, '#conditions', '')
     model_status(page, 'valid')
 
 

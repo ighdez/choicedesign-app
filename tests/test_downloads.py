@@ -8,7 +8,7 @@ import openpyxl
 import pytest
 from playwright.sync_api import expect
 
-from conftest import ROOT, field, load_example, model_status, wait_status
+from conftest import click, field, load_example, model_status, ROOT, show, wait_status
 
 TEXTS = json.loads((ROOT / 'site' / 'i18n' / 'en.json').read_text())
 
@@ -21,7 +21,7 @@ def everything(page):
     """What the page shows about the form and the result."""
     return page.evaluate('''() => [
       [...document.querySelectorAll("main input, main select, main textarea")].map(e => [e.id, e.type === "checkbox" ? e.checked : e.value]),
-      ...["status", "progress", "description", "design", "model-status", "result-note"].map(id => document.getElementById(id).textContent)]''')
+      ...["status", "current", "progress", "chart", "description", "design", "model-status", "result-note"].map(id => document.getElementById(id).textContent)]''')
 
 
 def optimise(page, **design):
@@ -29,7 +29,7 @@ def optimise(page, **design):
     for name, value in design.items():
         field(page, f'design.{name}').fill(value)
     model_status(page, 'valid')
-    page.click('#run')
+    click(page, '#run')
 
 
 def save(page, selector, path):
@@ -58,7 +58,7 @@ def test_script_of_a_stopped_design_includes_it(page, tmp_path):
     optimise(page, iterations='100000000')
     expect(page.locator('#design tr')).to_have_count(19)
     page.wait_for_timeout(300)
-    page.click('#stop')
+    click(page, '#stop')
     expect(page.locator('#description')).to_be_visible(timeout=60_000)
     save(page, '#download-script', tmp_path / 'design.py')
     assert 'design.optimise(' not in (tmp_path / 'design.py').read_text()
@@ -79,6 +79,7 @@ def test_project_is_the_same_after_saving_and_opening(page, context, base_url, t
     other = context.new_page()
     other.goto(base_url)
     wait_status(other, 'ready')
+    show(other, '#description')
     other.set_input_files('#file', tmp_path / 'p.json')
     expect(other.locator('#description')).to_be_visible()
     model_status(other, 'valid')

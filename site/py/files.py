@@ -253,7 +253,7 @@ _PROJECT = {
 }
 _NUMBER = (int, float)
 _RESULT = {'project': _PROJECT, 'ended': ('done', 'stopped'), 'initial': _NUMBER, 'current': _NUMBER, 'iteration': _NUMBER,
-           'elapsed': _NUMBER, 'design': {'columns': [str], 'rows': [[_NUMBER]]}}
+           'elapsed': _NUMBER, 'trace': [[_NUMBER]], 'design': {'columns': [str], 'rows': [[_NUMBER]]}}
 
 
 def _follow(shape, value):
@@ -299,6 +299,8 @@ def open_project(text):
     project = _follow(_PROJECT, data.get('project'))
     if data.get('result') is None:
         return {'project': project, 'result': None}
+    if isinstance(data['result'], dict):
+        data['result'].setdefault('trace', [])   # the first files did not have it
     result = _follow(_RESULT, data['result'])
     _check_result(result)
     return {'project': project, 'result': result}
@@ -308,6 +310,10 @@ def _check_result(result):
     """The design must be one that its model can give."""
     built, _, _ = models.check(result['project'])
     design = result['design']
+    # Pairs of iteration and value, in order
+    iterations = [point[0] for point in result['trace'] if len(point) == 2 and type(point[0]) is int]
+    if len(iterations) != len(result['trace']) or iterations != sorted(iterations):
+        raise Rejected
     if built is None or result['iteration'] is None or result['elapsed'] is None:
         raise Rejected
     if design['columns'] != ['CS', *(x.name for x in built.X)] or len(design['rows']) != built.situations:

@@ -6,7 +6,11 @@ import { MAX_FILE, bytes, download, projectText } from "./files.js";
 import { Form, technicalPart } from "./form.js";
 import { number, savedLanguage, setLanguage, t } from "./i18n.js";
 import { fillList } from "./html.js";
+import { drawChart } from "./chart.js";
 import { drawResults } from "./results.js";
+import { drawSteps } from "./steps.js";
+import { drawTheme } from "./theme.js";
+import "./tabs.js";
 
 const $ = id => document.getElementById(id);
 
@@ -15,6 +19,7 @@ const state = {
   error: "",           // technical detail, as sent by the engine
   versions: {},
   problems: null,      // what the user should look at; null = the model has not been checked yet
+  lastProblems: null,  // the same, but kept while a change is being checked
   utilities: [],       // [{name, text}], as Python understood them
   summary: null,       // {alternatives, attributes, parameters}; null if the model cannot be used
   result: null,        // the last optimisation, see run()
@@ -28,7 +33,7 @@ const engine = new Engine(event => {
     checkModel();
   } else if (event.event === "checked") {
     if (event.id !== lastCheck) return;   // the form changed after this was sent
-    state.problems = event.problems;
+    state.problems = state.lastProblems = event.problems;
     state.summary = event.summary;
     state.utilities = event.utilities;
     form.showUtilities(event.utilities.map(utility => utility.name));
@@ -53,6 +58,7 @@ const engine = new Engine(event => {
     // start, improvement, progress or done
     const { result } = state;
     if (event.event === "start") result.initial = event.perf;
+    if (event.event === "start" || event.event === "improvement") result.trace.push([event.iteration, event.perf]);
     result.current = event.perf;
     result.iteration = event.iteration;
     result.elapsed = event.elapsed;
@@ -159,6 +165,23 @@ function resultNote() {
   return null;
 }
 
+// The mark of each step in the menu.
+function stepMarks() {
+  const marks = {};
+  for (const step of ["attributes", "parameters", "utilities", "conditions", "design"]) {
+    const own = state.lastProblems?.filter(({ field, warning }) => field.split(".")[0] === step && !warning);
+    const wrong = own?.filter(problem => problem.code !== "required").length;
+    if (wrong) marks[step] = { kind: "wrong", count: wrong };
+    else marks[step] = { kind: own?.length === 0 ? "ok" : "pending" };
+  }
+  // Having no conditions is correct, but at the beginning it would look as if it was already done
+  if (!form.project.conditions.trim() && form.isEmpty()) marks.conditions = { kind: "pending" };
+  const { result } = state;
+  const current = result?.ended && technicalPart(form.project) === technicalPart(result.project);
+  marks.result = { kind: current ? "ok" : "pending" };
+  return marks;
+}
+
 function render() {
   const { status } = state;
   $("status").textContent = t(`status_${status}`);
@@ -180,6 +203,8 @@ function render() {
   $("file-problem").textContent = state.fileProblem ? t(state.fileProblem) : "";
   for (const kind of ["excel", "script"]) $(`download-${kind}`).disabled = !idle;
   $("run").disabled = !state.summary || !idle;
+  $("run-help").hidden = !state.problems || Boolean(state.summary);
+  drawSteps(stepMarks());
   $("stop").disabled = status !== "running";
   fillList($("versions"), Object.entries(state.versions));
 
@@ -190,9 +215,12 @@ function render() {
 
   const { result } = state;
   const criterion = result && { criterion: t(`error_${result.criterion}`) };
-  fillList($("progress"), !result || result.initial === undefined ? [] : [
+  const started = result && result.initial !== undefined;
+  $("current-label").textContent = started ? t("current_error", criterion) : "";
+  $("current").textContent = started ? criterionValue(result.current) : "";
+  drawChart(started ? result.trace : [], result?.iteration ?? 0, criterionValue);
+  fillList($("progress"), !started ? [] : [
     [t("initial_error", criterion), criterionValue(result.initial)],
-    [t("current_error", criterion), criterionValue(result.current)],
     [t("iteration"), number(result.iteration)],
     [t("elapsed"), number(result.elapsed, { style: "unit", unit: "second", maximumFractionDigits: 1 })],
   ]);
@@ -210,6 +238,7 @@ function run() {
     current: undefined,
     iteration: 0,
     elapsed: 0,
+    trace: [],            // [[iteration, value], ...]: the first design and each improvement
     design: null,         // {columns: [...], rows: [[...], ...]}
     ended: null,          // "done" or "stopped"
     shown: null,          // form used for the description: names, labels and blocks can change later
@@ -237,6 +266,7 @@ async function changeLanguage(code) {
   await setLanguage(code);
   $("language").value = code;
   form.draw();
+  drawTheme();
   drawResults(null);   // to draw them again in the new language
   render();
 }

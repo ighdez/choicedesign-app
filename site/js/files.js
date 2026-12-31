@@ -25,7 +25,7 @@ export const bytes = base64 => Uint8Array.from(atob(base64), letter => letter.ch
 export function projectText(project, result) {
   const kept = result?.ended && result.design ? {
     project: result.project, ended: result.ended, initial: result.initial, current: result.current,
-    iteration: result.iteration, elapsed: result.elapsed, design: result.design,
+    iteration: result.iteration, elapsed: result.elapsed, trace: result.trace, design: result.design,
   } : null;
   return JSON.stringify({ app: "choicedesign", format: 1, project, result: kept }, null, 1);
 }

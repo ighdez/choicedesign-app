@@ -46,7 +46,7 @@ def test_check_finds_missing_and_unlisted_files(small):
 
 def test_browser_loads_the_fixed_versions(page):
     lock = {f['name'].split('-')[0]: f['version'] for f in fetch_vendor.read_lock()}
-    shown = dict(zip(page.locator('#versions dt').all_inner_texts(), page.locator('#versions dd').all_inner_texts()))
+    shown = dict(zip(page.locator('#versions dt').all_text_contents(), page.locator('#versions dd').all_text_contents()))
     pyodide_lock = json.loads((SITE / 'vendor' / 'pyodide-lock.json').read_text())
     assert shown == {name: lock[name] for name in ('choicedesign', 'numpy', 'pandas', 'openpyxl')} | {
         'Python': pyodide_lock['info']['python']}

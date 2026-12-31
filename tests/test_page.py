@@ -10,7 +10,7 @@ from playwright.sync_api import expect
 import model
 import optimise
 import results
-from conftest import ROOT, field, load_example, wait_status
+from conftest import click, field, load_example, ROOT, show, values, wait_status, write
 
 EXAMPLE = json.loads((ROOT / 'site' / 'examples' / 'basic.json').read_text())
 
@@ -26,7 +26,7 @@ def test_nothing_is_requested_from_other_sites(context, base_url):
     page.goto(base_url)
     wait_status(page, 'ready')
     load_example(page)
-    page.click('#run')
+    click(page, '#run')
     wait_status(page, 'done')
     assert any(url.endswith('pyodide.asm.wasm') for url in requests)  # the worker is being watched too
     assert [url for url in requests if not url.startswith((base_url, f'blob:{base_url}'))] == []
@@ -74,13 +74,13 @@ def local(**changes):
 def test_optimise_shows_the_result(page):
     expect(page.locator('#run')).to_be_disabled()   # there is no model yet
     load_example(page)
-    page.click('#run')
+    click(page, '#run')
     wait_status(page, 'done')
     design, perf, n_iter = local()
-    initial, current, iteration, _ = page.locator('#progress dd').all_inner_texts()
+    initial, current, iteration, _ = values(page)
     assert float(current) == pytest.approx(perf, rel=1e-5) and float(current) < float(initial)
     assert iteration == f'{n_iter:,}'
-    assert page.locator('#progress dt').first.inner_text() == 'Initial D-error'
+    assert page.locator('#progress dt').first.text_content() == 'Initial D-error'
     expect(page.locator('#description')).to_be_visible()
     header, *rows = table(page)
     assert header == [*design.columns, 'Block']
@@ -101,32 +101,32 @@ def test_stop_keeps_the_design_and_python_comes_back(page, algorithm):
     field(page, 'design.algorithm').select_option(algorithm)
     field(page, 'design.blocks').fill('')   # they would add a column to the table after stopping
     field(page, 'design.iterations').fill('100000000')
-    page.click('#run')
+    click(page, '#run')
     expect(page.locator('#design tr')).to_have_count(19)
     page.wait_for_timeout(1500)
     expect(page.locator('#status')).to_have_attribute('data-status', 'running')
     # Read in the same instant as the click, so no event can arrive in between.
     before, after = page.evaluate('''() => {
-      const read = () => document.getElementById("progress").textContent + document.getElementById("design").textContent;
+      const read = () => document.getElementById("current").textContent + document.getElementById("design").textContent;
       const before = read(); document.getElementById("stop").click(); return [before, read()]; }''')
     assert before == after
     expect(page.locator('#status')).to_have_attribute('data-status', 'stopping')
     wait_status(page, 'stopped')
-    assert page.evaluate('() => document.getElementById("progress").textContent + document.getElementById("design").textContent') == before
+    assert page.evaluate('() => document.getElementById("current").textContent + document.getElementById("design").textContent') == before
 
     field(page, 'design.iterations').fill('5')
-    page.click('#run')
+    click(page, '#run')
     wait_status(page, 'done')
-    assert page.locator('#progress dd').nth(2).inner_text() == str(local(algorithm=algorithm, iterations='5')[2])
+    assert values(page)[2] == str(local(algorithm=algorithm, iterations='5')[2])
 
 
 def choice_set(page):
-    return page.eval_on_selector_all('#choice-set tr', 'rows => rows.map(r => [...r.cells].map(c => c.textContent))')
+    return page.eval_on_selector_all('#choice-set :is(thead, tbody) tr', 'rows => rows.map(r => [...r.cells].map(c => c.textContent))')
 
 
 def test_choice_sets_follow_the_form_without_optimising_again(page):
     load_example(page)
-    page.click('#run')
+    click(page, '#run')
     expect(page.locator('#description')).to_be_visible()
     built = model.check(EXAMPLE)[0]
     sets = results.describe(built, local()[0])['choice_sets']
@@ -139,7 +139,7 @@ def test_choice_sets_follow_the_form_without_optimising_again(page):
     assert choice_set(page) == expected(0)
     expect(page.locator('#set-previous')).to_be_disabled()
     for _ in range(17):
-        page.click('#set-next')
+        click(page, '#set-next')
     expect(page.locator('#set-next')).to_be_disabled()
     assert choice_set(page) == expected(17)
 
@@ -166,15 +166,16 @@ def test_choice_sets_follow_the_form_without_optimising_again(page):
 def test_stopped_design_is_described_and_changes_while_running_are_safe(page):
     load_example(page)
     field(page, 'design.iterations').fill('100000000')
-    page.click('#run')
+    click(page, '#run')
     expect(page.locator('#design tr')).to_have_count(19)
     expect(page.locator('#description')).to_be_hidden()
     field(page, 'attributes.0.labels').fill('only one')   # wrong while it runs
-    page.click('#stop')
+    click(page, '#stop')
     wait_status(page, 'stopped')
     expect(field(page, 'attributes.0.labels.problem')).to_contain_text('one label per level')
     expect(page.locator('#description')).to_be_hidden()
     field(page, 'attributes.0.labels').fill('X, Y, Z')
+    show(page, '#description')
     expect(page.locator('#description')).to_be_visible()
     expect(page.locator('#levels tr').nth(1)).to_contain_text('X: ')
     expect(page.locator('#status')).to_have_attribute('data-status', 'stopped')
@@ -183,12 +184,12 @@ def test_stopped_design_is_described_and_changes_while_running_are_safe(page):
 def test_infinite_error_is_explained(page):
     load_example(page)
     # Two parameters with the same effect cannot be told apart
-    page.fill('#utilities', 'V1 = b_mode2*alt1_mode + b_mode3*alt1_mode + b_cost*alt1_cost + b_time*alt1_time\n'
+    write(page, '#utilities', 'V1 = b_mode2*alt1_mode + b_mode3*alt1_mode + b_cost*alt1_cost + b_time*alt1_time\n'
                             'V2 = b_mode2*alt2_mode + b_mode3*alt2_mode + b_cost*alt2_cost + b_time*alt2_time\nV3 = asc_none')
     field(page, 'design.iterations').fill('200')
-    page.click('#run')
+    click(page, '#run')
     wait_status(page, 'done')
-    assert page.locator('#progress dd').all_inner_texts()[:2] == ['infinite', 'infinite']
+    assert values(page)[:2] == ['infinite', 'infinite']
     expect(page.locator('#result-note')).to_have_attribute('data-kind', 'infinite')
 
 
@@ -204,13 +205,13 @@ def test_failure_of_the_engine_is_shown_and_the_page_still_works(page):
       const labels = document.getElementById("attributes.0.labels");
       labels.value = ""; labels.dispatchEvent(new Event("input"));
     }''')
-    page.fill('#conditions', 'alt1_mode == 1 & alt1_cost == 1 & alt1_time < 3')
-    page.click('#run')
+    write(page, '#conditions', 'alt1_mode == 1 & alt1_cost == 1 & alt1_time < 3')
+    click(page, '#run')
     wait_status(page, 'failed')
     expect(page.locator('#error')).to_contain_text('Could not satisfy all conditions')
     expect(page.locator('#result-note')).to_have_attribute('data-kind', 'failed')
-    page.fill('#conditions', '')
-    page.click('#run')
+    write(page, '#conditions', '')
+    click(page, '#run')
     wait_status(page, 'done')
     expect(page.locator('#error')).to_be_hidden()
 
@@ -223,6 +224,6 @@ def test_failed_load_is_shown_and_can_be_retried(context, base_url, missing):
     wait_status(page, 'error')
     expect(page.locator('#error')).to_be_visible()
     context.unroute(f'{base_url}{missing}')
-    page.click('#retry')
+    click(page, '#retry')
     wait_status(page, 'ready')
     expect(page.locator('#error')).to_be_hidden()

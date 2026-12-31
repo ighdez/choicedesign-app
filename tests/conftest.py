@@ -62,11 +62,38 @@ def model_status(page, status):
     expect(page.locator('#model-status')).to_have_attribute('data-status', status)
 
 
-def load_example(page):
-    page.click('#example')
-    model_status(page, 'valid')
+def show(page, selector):
+    """Go to the step that has this element, as the links of the menu do."""
+    page.locator(selector).wait_for(state='attached')
+    page.evaluate('''selector => {
+      const step = document.querySelector(selector).closest(".step");
+      if (step && step.hidden) location.hash = step.id;
+    }''', selector)
+
+
+def click(page, selector):
+    show(page, selector)
+    page.click(selector)
+
+
+def write(page, selector, text):
+    show(page, selector)
+    page.fill(selector, text)
 
 
 def field(page, name):
     """The input for a field of the project, e.g. 'design.seed'. The dots prevent using '#'."""
-    return page.locator(f'[id="{name}"]')
+    selector = f'[id="{name}"]'
+    show(page, selector)
+    return page.locator(selector)
+
+
+def values(page):
+    """Initial and current error, iterations and time, as they are shown."""
+    first, *others = page.locator('#progress dd').all_text_contents()
+    return [first, page.locator('#current').text_content(), *others]
+
+
+def load_example(page):
+    page.click('#example')
+    model_status(page, 'valid')

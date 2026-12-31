@@ -133,6 +133,7 @@ def saved():
     project = example()
     _, _, design, _ = solve(project)
     result = {'project': copy.deepcopy(project), 'ended': 'done', 'initial': None, 'current': 0.05, 'iteration': 300, 'elapsed': 1.5,
+              'trace': [[0, None], [3, 0.07], [120, 0.05]],
               'design': {'columns': list(design.columns), 'rows': design.to_numpy().tolist()}}
     return {'app': 'choicedesign', 'format': 1, 'project': project, 'result': result}
 
@@ -140,6 +141,12 @@ def saved():
 def test_open_returns_what_was_saved(saved):
     assert files.open_project(json.dumps(saved)) == {'project': saved['project'], 'result': saved['result']}
     assert files.open_project(json.dumps(saved | {'result': None})) == {'project': saved['project'], 'result': None}
+
+
+def test_files_without_the_chart_can_be_opened(saved):
+    data = copy.deepcopy(saved)
+    del data['result']['trace']   # the first version did not save it
+    assert files.open_project(json.dumps(data))['result'] == saved['result'] | {'trace': []}
 
 
 def test_an_incomplete_model_can_be_saved(saved):
@@ -177,6 +184,7 @@ def test_large_and_newer_files_are_rejected(saved):
     (('project', 'design', 'criterion'), ['d']), (('project', 'design', 'wtp'), 'b'),
     (('result', 'ended'), 'x'), (('result', 'current'), '1'), (('result', 'current'), True), (('result', 'iteration'), None),
     (('result', 'current'), float('nan')), (('result', 'project', 'utilities'), 'V1 = 0'),
+    (('result', 'trace'), [[1]]), (('result', 'trace'), [[5, .1], [2, .1]]), (('result', 'trace'), [[None, .1]]), (('result', 'trace'), 'x'),
     (('result', 'design', 'rows'), []), (('result', 'design', 'rows', 0), [1, 2]), (('result', 'design', 'rows', 0, 0), 7),
     (('result', 'design', 'rows', 0, 1), 99), (('result', 'design', 'rows', 0, 1), None), (('result', 'design', 'columns', 1), 'x')])
 def test_damaged_files_are_rejected(saved, path, value):

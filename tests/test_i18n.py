@@ -27,6 +27,8 @@ def test_every_key_is_used_and_exists():
     used |= {f'problem_{code}' for code in re.findall(r"problem\(name, '(\w+)'", (SITE / 'py' / 'model.py').read_text())}
     used |= set(re.findall(r"(?:Rejected\(|code=)'(\w+)'", (SITE / 'py' / 'files.py').read_text()))
     used |= {f'error_{criterion}' for criterion in re.findall(r'data-i18n="criterion_(\w+)"', html)}
+    used |= {f'step_{step}' for step in re.findall(r'id="step-(\w+)"', html)}
+    used |= {f'mark_{kind}' for kind in ('ok', 'pending', 'wrong')}
     status = {k for k in TEXTS['en'] if k.startswith('status_')}
     assert used | status == TEXTS['en'].keys()
     assert {f'status_{s}' for s in re.findall(r'(?<!data-)status(?:: | = |.*\? |.*: )"(\w+)"', main)} <= status
@@ -54,7 +56,7 @@ def test_html_has_no_text_outside_the_language_files():
 
     reader = Reader()
     reader.feed((SITE / 'index.html').read_text())
-    assert reader.found == {('title', 'ChoiceDesign'), ('h1', 'ChoiceDesign'), ('option', 'English'),
+    assert reader.found == {('title', 'ChoiceDesign'), ('span', 'ChoiceDesign'), ('option', 'English'),
                             ('option', 'Español'), ('noscript', 'This page needs JavaScript.')}
 
 

@@ -1,3 +1,5 @@
+<img src="brand/logo.svg" alt="" width="64">
+
 # ChoiceDesign app
 
 Free web interface for building efficient designs for discrete choice experiments.
@@ -25,7 +27,7 @@ scripts/test_all.sh                         # every test, about a minute
 - `site/` is exactly what gets published.
   - `index.html`, `css/`: the page.
   - `js/main.js`: connects everything. `js/form.js`: the model form. `js/results.js`: the results.
-    `js/files.js`: downloads. `js/engine.js`: starts and stops Python. `js/worker.js`: loads Python
+    `js/files.js`: downloads. `js/steps.js`, `js/tabs.js`, `js/theme.js` and `js/chart.js`: what their names say. `js/engine.js`: starts and stops Python. `js/worker.js`: loads Python
     in a background thread. `js/i18n.js`: languages.
   - `py/model.py`: checks the model and builds it with `choicedesign`. `py/bridge.py`: messages between
     the page and Python. `py/optimise.py`: one call to the package.
@@ -34,6 +36,7 @@ scripts/test_all.sh                         # every test, about a minute
   - `i18n/`: interface texts, one file per language, with the same keys.
   - `vendor.lock.json`: version, source and SHA-256 of every third-party file.
   - `vendor/`: those files. Not in git; created by `fetch_vendor.py`.
+- `brand/`: the logo, in colour, for dark backgrounds and in one colour.
 - `scripts/`: download and local server.
 - `tests/`: includes a mirror test, which compares designs from the browser with the package run locally.
 

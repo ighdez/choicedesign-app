@@ -59,8 +59,6 @@ def _sample_sizes(engine, model, design):
     The package gives the times that the whole design has to be answered. With
     blocks, that takes one respondent per block.
     """
-    if all(p.prior == 0 for p in model.parameters):
-        return []
     return [{'name': name, 'n': math.ceil(size) * (model.blocks or 1) if math.isfinite(size) else None}
             for name, size in engine.sample_sizes(design, model.V).items()]
 
