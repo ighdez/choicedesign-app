@@ -29,7 +29,14 @@
     <p id="error" role="alert" hidden></p>
     <button id="retry" data-i18n="retry" hidden></button>
 
-    <p><button id="example" type="button" data-i18n="example"></button></p>
+    <p>
+      <button id="open" type="button" data-i18n="open" disabled></button>
+      <button id="save" type="button" data-i18n="save"></button>
+      <button id="example" type="button" data-i18n="example"></button>
+      <input id="file" type="file" accept=".json,application/json" hidden>
+    </p>
+    <p id="file-problem" role="alert" hidden></p>
+    <p data-i18n="project_help"></p>
 
     <!-- js/form.js fills the tables. An element "x.problem" shows the problems of the field "x". -->
     <section>
@@ -176,6 +183,12 @@
       <p id="result-note" role="status" hidden></p>
       <dl id="progress"></dl>
       <div id="description" hidden>
+        <h3 data-i18n="downloads_title"></h3>
+        <p>
+          <button id="download-excel" type="button" data-i18n="download_excel"></button>
+          <button id="download-script" type="button" data-i18n="download_script"></button>
+        </p>
+        <p data-i18n="downloads_help"></p>
         <h3 data-i18n="sets_title"></h3>
         <p>
           <button id="set-previous" type="button" data-i18n="previous"></button>

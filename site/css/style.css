@@ -12,7 +12,7 @@ dd { margin: 0; font-variant-numeric: tabular-nums; }
 .scroll { overflow-x: auto; }
 table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { padding: .2rem .6rem; text-align: right; border-bottom: 1px solid var(--line); }
-#error { color: var(--error); overflow-wrap: anywhere; }
+#error, #file-problem { color: var(--error); overflow-wrap: anywhere; }
 footer { margin-top: 2rem; border-top: 1px solid var(--line); font-size: .9rem; }
 [hidden] { display: none; }
 

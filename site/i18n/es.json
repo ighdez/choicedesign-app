@@ -22,7 +22,7 @@
   "third_party": "Software de terceros",
   "engine": "Motor de Python:",
   "example": "Cargar un ejemplo",
-  "replace_model": "Esto reemplaza el modelo que escribiste. ¿Continuar?",
+  "replace_model": "Se perderá lo que no hayas guardado. ¿Continuar?",
   "attributes_title": "Nombre visible (opcional)",
   "attributes_help": "Cada fila es una columna del diseño final. Un atributo que aparece en dos alternativas necesita dos filas, por ejemplo alt1_costo y alt2_costo, y cada una puede tener sus propios niveles. Dales el mismo nombre visible, como Costo, para mostrarlos juntos en los choice sets. Los niveles son números separados por comas, con punto para los decimales. Para niveles cualitativos, usa un número para cada uno y escribe qué significa en las etiquetas.",
   "attributes_name": "Nombre",
@@ -138,5 +138,15 @@
   "balance": "{value} %. Con 100 %, todas las alternativas tendrían la misma probabilidad de ser elegidas, según los priors.",
   "matrix_title": "Matriz del diseño",
   "problem_title_repeated": "{utility} ya tiene un atributo con el nombre visible «{title}».",
-  "problem_blocks_uneven": "Las {situations} situaciones de elección no se pueden dividir en esa cantidad de bloques iguales."
+  "problem_blocks_uneven": "Las {situations} situaciones de elección no se pueden dividir en esa cantidad de bloques iguales.",
+  "open": "Abrir proyecto",
+  "save": "Guardar proyecto",
+  "project_help": "Un proyecto es un archivo en tu computador con todo lo que escribiste y el último resultado. Esta página no guarda una copia.",
+  "file_large": "El archivo es demasiado grande para ser un proyecto.",
+  "file_unreadable": "El archivo no es un proyecto de esta aplicación, o está dañado. Nada ha cambiado.",
+  "file_newer": "El archivo se hizo con una versión más nueva de esta aplicación. Recarga la página e inténtalo de nuevo.",
+  "downloads_title": "Descargas",
+  "download_excel": "Excel",
+  "download_script": "Código Python",
+  "downloads_help": "El Excel tiene la matriz del diseño y los choice sets, con una hoja por bloque. El código Python repite el diseño con el paquete choicedesign; si detuviste la optimización o usaste un límite de tiempo, incluye en su lugar el diseño ya obtenido."
 }

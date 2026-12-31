@@ -5,7 +5,8 @@ It runs the [choicedesign](https://github.com/ighdez/choicedesign) Python packag
 with [Pyodide](https://pyodide.org): there is no server, and the data never leaves the user's computer.
 
 **Under construction.** For now you can write a model (attributes, parameters,
-utilities and conditions), which is checked as you type, and optimise it.
+utilities and conditions), which is checked as you type, optimise it, see the choice sets
+and download the design. Projects are saved as files.
 
 ## Run it locally
 
@@ -23,11 +24,12 @@ scripts/test_all.sh                         # every test, about a minute
 
 - `site/` is exactly what gets published.
   - `index.html`, `css/`: the page.
-  - `js/main.js`: connects everything. `js/form.js`: the model form. `js/results.js`: the results. `js/engine.js`: starts and stops Python. `js/worker.js`: loads Python
+  - `js/main.js`: connects everything. `js/form.js`: the model form. `js/results.js`: the results.
+    `js/files.js`: downloads. `js/engine.js`: starts and stops Python. `js/worker.js`: loads Python
     in a background thread. `js/i18n.js`: languages.
   - `py/model.py`: checks the model and builds it with `choicedesign`. `py/bridge.py`: messages between
     the page and Python. `py/optimise.py`: one call to the package.
-    `py/results.py`: summary, blocks and choice sets.
+    `py/results.py`: summary, blocks and choice sets. `py/files.py`: Excel, Python code and projects.
   - `examples/`: example models.
   - `i18n/`: interface texts, one file per language, with the same keys.
   - `vendor.lock.json`: version, source and SHA-256 of every third-party file.

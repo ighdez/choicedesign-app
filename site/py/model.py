@@ -86,7 +86,7 @@ def check(project):
     situations, blocks, options = _read_design(project['design'], X, levels_correct, parameters, V, problems)
     model = None
     if all(problem.warning for problem in problems):
-        written = [name.strip() for name in project['alternatives']]
+        written = [_visible(name) for name in project['alternatives']]
         alternatives = [name or None for name in (written + [''] * len(V))[:len(V)]]
         model = Model(list(X.values()), list(parameters.values()), V, labels, titles, used, alternatives,
                       conditions, situations, blocks, options)
@@ -115,6 +115,11 @@ def _check_names(project, problems):
     return valid
 
 
+def _visible(text):
+    """Text to show, without control characters: Excel does not accept them."""
+    return ''.join(' ' if unicodedata.category(c) in ('Cc', 'Cs') else c for c in text).strip()
+
+
 def _number(text):
     """Number written with a decimal point, or None."""
     if not _NUMBER.fullmatch(text):
@@ -140,7 +145,7 @@ def _read_attributes(items, names, problems):
         elif len(set(levels)) < len(levels):
             problems.append(Problem(f'{where}.levels', 'level_repeated'))
 
-        words = [text.strip() for text in item['labels'].split(',')]
+        words = [_visible(text) for text in item['labels'].split(',')]
         if words != ['']:
             if len(words) != len(levels):
                 problems.append(Problem(f'{where}.labels', 'labels_count', {'labels': len(words), 'levels': len(levels)}))
@@ -242,7 +247,7 @@ def _read_titles(items, names, used, problems):
         name = names.get(f'attributes.{i}')
         if name is None:
             continue
-        title = item['title'].strip() or name
+        title = _visible(item['title']) or name
         for number, inside in used.items():
             if name in inside and any(titles[other] == title for other in titles if other in inside):
                 problems.append(Problem(f'attributes.{i}.title', 'title_repeated', {'title': title, 'utility': f'V{number}'}))
@@ -260,7 +265,7 @@ def _read_conditions(text, X, levels_correct, problems):
         if not condition:
             continue
         try:
-            _compile([condition], attributes)
+            compile_conditions([condition], attributes)
         except ValueError as error:
             problems.append(Problem('conditions', 'condition_invalid', {'line': number}, str(error)))
             correct = False
@@ -270,7 +275,7 @@ def _read_conditions(text, X, levels_correct, problems):
     return conditions
 
 
-def _compile(conditions, attributes):
+def compile_conditions(conditions, attributes):
     """Conditions as functions of the design. With no rows, nothing else is generated."""
     empty = EffDesign(X=attributes, ncs=0)
     empty.gen_initdesign(cond=conditions)
@@ -288,7 +293,7 @@ def _can_be_satisfied(conditions, attributes):
         positions = [rng.integers(size, size=SAMPLE) for size in sizes]
     rows = np.column_stack([np.array(x.levels)[i] for x, i in zip(attributes, positions)])
     with np.errstate(all='ignore'):      # e.g. a division by a level equal to 0
-        return bool(np.all([check(rows) for check in _compile(conditions, attributes)], axis=0).any())
+        return bool(np.all([check(rows) for check in compile_conditions(conditions, attributes)], axis=0).any())
 
 
 def _whole(text, low, high):

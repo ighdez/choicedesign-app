@@ -18,7 +18,7 @@ async function load() {
   const wheels = lock.files.filter(file => file.install).map(file => `${site}vendor/${file.name}`);
   await python.loadPackage(["pandas", ...wheels], { errorCallback: text => { throw new Error(text); } });
 
-  for (const name of ["model.py", "optimise.py", "results.py", "bridge.py"]) {
+  for (const name of ["model.py", "optimise.py", "results.py", "files.py", "bridge.py"]) {
     python.FS.writeFile(`/home/pyodide/${name}`, await (await get(`py/${name}`)).text());
   }
   return python.pyimport("bridge");

@@ -22,7 +22,7 @@
   "third_party": "Third-party software",
   "engine": "Python engine:",
   "example": "Load an example",
-  "replace_model": "This replaces the model you have written. Continue?",
+  "replace_model": "What you have not saved will be lost. Continue?",
   "attributes_title": "Visible name (optional)",
   "attributes_help": "Each row is one column of the final design. An attribute that appears in two alternatives needs two rows, for example alt1_cost and alt2_cost, and each can have its own levels. Give both the same visible name, such as Cost, to show them together in the choice sets. Levels are numbers separated by commas, with a point for decimals. For qualitative levels, use a number for each one and write what it means in the labels.",
   "attributes_name": "Name",
@@ -138,5 +138,15 @@
   "balance": "{value}%. With 100%, all the alternatives would be equally likely to be chosen, according to the priors.",
   "matrix_title": "Design matrix",
   "problem_title_repeated": "{utility} already has an attribute with the visible name “{title}”.",
-  "problem_blocks_uneven": "The {situations} choice situations cannot be divided into that number of equal blocks."
+  "problem_blocks_uneven": "The {situations} choice situations cannot be divided into that number of equal blocks.",
+  "open": "Open project",
+  "save": "Save project",
+  "project_help": "A project is a file on your computer with everything you have written and the last result. This page does not keep a copy.",
+  "file_large": "The file is too large to be a project.",
+  "file_unreadable": "The file is not a project of this application, or it is damaged. Nothing has changed.",
+  "file_newer": "The file was made with a newer version of this application. Reload the page and try again.",
+  "downloads_title": "Downloads",
+  "download_excel": "Excel",
+  "download_script": "Python code",
+  "downloads_help": "The Excel file has the design matrix and the choice sets, one sheet per block. The Python code repeats the design with the choicedesign package; if you stopped the optimisation or used a time limit, it includes the design already obtained instead."
 }

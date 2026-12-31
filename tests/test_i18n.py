@@ -25,6 +25,7 @@ def test_every_key_is_used_and_exists():
         used |= {f'{group}_{name}' for name in re.findall(r'"(\w+)"', fields)}
     used |= {f'problem_{code}' for code in re.findall(r"[Pp]roblem\((?:f?'[^']*'|where), '(\w+)'", (SITE / 'py' / 'model.py').read_text())}
     used |= {f'problem_{code}' for code in re.findall(r"problem\(name, '(\w+)'", (SITE / 'py' / 'model.py').read_text())}
+    used |= set(re.findall(r"(?:Rejected\(|code=)'(\w+)'", (SITE / 'py' / 'files.py').read_text()))
     used |= {f'error_{criterion}' for criterion in re.findall(r'data-i18n="criterion_(\w+)"', html)}
     status = {k for k in TEXTS['en'] if k.startswith('status_')}
     assert used | status == TEXTS['en'].keys()

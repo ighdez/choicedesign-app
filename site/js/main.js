@@ -2,6 +2,7 @@
 // Everything shown depends on `state`; after changing it, call render().
 
 import { Engine } from "./engine.js";
+import { MAX_FILE, bytes, download, projectText } from "./files.js";
 import { Form, technicalPart } from "./form.js";
 import { number, savedLanguage, setLanguage, t } from "./i18n.js";
 import { fillList } from "./html.js";
@@ -17,6 +18,7 @@ const state = {
   utilities: [],       // [{name, text}], as Python understood them
   summary: null,       // {alternatives, attributes, parameters}; null if the model cannot be used
   result: null,        // the last optimisation, see run()
+  fileProblem: null,   // why a file could not be opened: a key of the texts
 };
 
 const engine = new Engine(event => {
@@ -34,6 +36,12 @@ const engine = new Engine(event => {
     describe();
   } else if (event.event === "results") {
     if (event.id === lastDescription) state.result.description = event.results;
+  } else if (event.event === "file") {
+    download(event.kind, bytes(event.content));
+  } else if (event.event === "rejected") {
+    state.fileProblem = event.code;
+  } else if (event.event === "opened") {
+    showOpened(event);
   } else if (event.event === "error") {
     engine.stop();
     state.status = "error";
@@ -50,7 +58,7 @@ const engine = new Engine(event => {
     result.elapsed = event.elapsed;
     if (event.design) result.design = withNumbers(event.design);
     if (event.event === "done") {
-      state.status = "done";
+      state.status = result.ended = "done";
       describe();
     }
   }
@@ -75,9 +83,8 @@ function describe() {
   if (!outdated && !state.summary) return;   // called again when the form is checked and correct
   if (outdated && result.description) return;
   lastDescription += 1;
-  engine.send({
-    type: "results", id: lastDescription, project: outdated ? result.project : form.project, design: result.design,
-  });
+  result.shown = structuredClone(outdated ? result.project : form.project);   // also used for the downloads
+  engine.send({ type: "results", id: lastDescription, project: result.shown, design: result.design });
 }
 
 // While it runs, the engine sends the design without the column CS.
@@ -95,9 +102,41 @@ const form = new Form(() => {
   render();
 });
 
+// What the project file had when it was last saved or opened, to know if something would be lost.
+let saved = null;
+const unsaved = () => !(form.isEmpty() && !state.result) && projectText(form.project, state.result) !== saved;
+
 async function loadExample() {
-  if (!form.isEmpty() && !confirm(t("replace_model"))) return;
+  if (unsaved() && !confirm(t("replace_model"))) return;
   form.load(await (await fetch("examples/basic.json")).json());
+  saved = projectText(form.project, state.result);
+}
+
+function saveProject() {
+  saved = projectText(form.project, state.result);
+  download("project", saved);
+}
+
+async function openProject(file) {
+  state.fileProblem = null;
+  if (file.size > MAX_FILE) state.fileProblem = "file_large";
+  else if (!unsaved() || confirm(t("replace_model"))) engine.send({ type: "open", text: await file.text() });
+  render();
+}
+
+// The file is correct: Python has checked it.
+function showOpened({ project, result }) {
+  lastDescription += 1;
+  state.result = result && { ...result, criterion: result.project.design.criterion, description: null };
+  state.status = result ? result.ended : "ready";
+  state.error = "";
+  form.load(project);
+  saved = projectText(form.project, state.result);
+}
+
+function downloadResult(kind) {
+  const { shown, design, ended } = state.result;
+  engine.send({ type: "download", kind, project: shown, design, ended });
 }
 
 function modelStatus() {
@@ -134,7 +173,13 @@ function render() {
   $("error").textContent = state.error;
   $("error").hidden = !$("error").textContent;
   $("retry").hidden = status !== "error";
-  $("run").disabled = !state.summary || !["ready", "done", "failed", "stopped"].includes(status);
+  const idle = ["ready", "done", "failed", "stopped"].includes(status);
+  $("open").disabled = !idle;
+  $("save").disabled = status === "running";
+  $("file-problem").hidden = !state.fileProblem;
+  $("file-problem").textContent = state.fileProblem ? t(state.fileProblem) : "";
+  for (const kind of ["excel", "script"]) $(`download-${kind}`).disabled = !idle;
+  $("run").disabled = !state.summary || !idle;
   $("stop").disabled = status !== "running";
   fillList($("versions"), Object.entries(state.versions));
 
@@ -166,6 +211,8 @@ function run() {
     iteration: 0,
     elapsed: 0,
     design: null,         // {columns: [...], rows: [[...], ...]}
+    ended: null,          // "done" or "stopped"
+    shown: null,          // form used for the description: names, labels and blocks can change later
     description: null,    // see describe() in py/results.py
   };
   engine.send({ type: "optimise", project: form.project });
@@ -175,6 +222,7 @@ function run() {
 function stop() {
   engine.stop();
   state.status = "stopping";
+  state.result.ended = "stopped";
   render();
   engine.start();
 }
@@ -194,6 +242,18 @@ async function changeLanguage(code) {
 }
 
 $("example").addEventListener("click", loadExample);
+$("save").addEventListener("click", saveProject);
+$("open").addEventListener("click", () => $("file").click());
+$("file").addEventListener("change", () => {
+  const [file] = $("file").files;
+  if (file) openProject(file);
+  $("file").value = "";   // so that choosing the same file again is also a change
+});
+for (const kind of ["excel", "script"]) {
+  $(`download-${kind}`).addEventListener("click", () => downloadResult(kind));
+}
+// The browser asks before closing or reloading the page.
+window.addEventListener("beforeunload", event => { if (unsaved()) event.preventDefault(); });
 $("run").addEventListener("click", run);
 $("stop").addEventListener("click", stop);
 $("retry").addEventListener("click", retry);
