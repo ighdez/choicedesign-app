@@ -310,3 +310,13 @@ def test_blocks(blocks, value, code):
     assert found(project) == ([('design.blocks', code)] if code else [])
     if not code:
         assert built.blocks == value
+
+
+def test_a_huge_number_of_constants_does_not_fill_the_memory(monkeypatch):
+    def fail(*args):
+        raise AssertionError('checked')
+    project = small()
+    project['parameters'] += [parameter(f'c{i}', asc=True) for i in range(300)]
+    project['utilities'] = '\n'.join(['V1 = b*a1 + b*a2', *(f'V{i + 2} = c{i}' for i in range(300))])
+    monkeypatch.setattr(np.linalg, 'matrix_rank', fail)
+    assert found(project) == []

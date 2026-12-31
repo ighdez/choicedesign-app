@@ -34,6 +34,7 @@ MAX_NAME = 50
 MAX_SITUATIONS = 10_000
 MAX_SEED = 2**32 - 1            # limit of numpy
 SLOW_CANDIDATES = 2_000         # Fedorov tries every candidate in each iteration
+MAX_CONSTANTS = 10_000          # constants times alternatives: more are not checked, because of the memory
 MAX_CANDIDATES = 500_000        # more could fill the memory of the browser
 SAMPLE = 20_000                 # combinations tried to see if the conditions can be satisfied
 ALGORITHMS = ('swap', 'rsc', 'federov')
@@ -249,7 +250,7 @@ def _check_constants(X, parameters, V, problems):
     Otherwise the error is infinite for any design.
     """
     constants = [p for p in parameters.values() if isinstance(p, ASC)]
-    if not constants or len(V) < 2:
+    if not constants or len(V) < 2 or len(V) * len(constants) > MAX_CONSTANTS:
         return
     rng = np.random.default_rng(0)   # its own generator: does not affect the seed of the design
     rows = pd.DataFrame({x.name: rng.choice(x.levels, 200) for x in X.values()}, index=range(200))
