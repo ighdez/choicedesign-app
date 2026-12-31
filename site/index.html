@@ -33,11 +33,11 @@
 
     <!-- js/form.js fills the tables. An element "x.problem" shows the problems of the field "x". -->
     <section>
-      <h2 data-i18n="attributes_title"></h2>
+      <h2 data-i18n="attributes_heading"></h2>
       <p data-i18n="attributes_help"></p>
       <table class="form">
         <thead><tr>
-          <th data-i18n="attributes_name"></th><th data-i18n="attributes_levels"></th>
+          <th data-i18n="attributes_name"></th><th data-i18n="attributes_title"></th><th data-i18n="attributes_levels"></th>
           <th data-i18n="attributes_labels"></th><td></td>
         </tr></thead>
         <tbody id="attributes"></tbody>
@@ -71,6 +71,10 @@
         <h3 data-i18n="understood_title"></h3>
         <dl id="understood"></dl>
       </div>
+      <fieldset id="alternatives-box" hidden>
+        <legend data-i18n="alternatives_title"></legend>
+        <div id="alternatives" class="fields"></div>
+      </fieldset>
       <p class="names"><span data-i18n="names_attributes"></span> <span id="names-attributes"></span></p>
       <p class="names"><span data-i18n="names_parameters"></span> <span id="names-parameters"></span></p>
     </section>
@@ -91,6 +95,11 @@
           <label for="design.situations" data-i18n="design_situations"></label>
           <input id="design.situations" type="text" inputmode="decimal" autocomplete="off" aria-describedby="design.situations.problem">
           <p id="design.situations.problem" class="problem" hidden></p>
+        </div>
+        <div>
+          <label for="design.blocks" data-i18n="design_blocks"></label>
+          <input id="design.blocks" type="text" inputmode="decimal" autocomplete="off" aria-describedby="design.blocks.problem">
+          <p id="design.blocks.problem" class="problem" hidden></p>
         </div>
         <div>
           <label for="design.algorithm" data-i18n="design_algorithm"></label>
@@ -166,6 +175,26 @@
       <button id="stop" type="button" data-i18n="stop" disabled></button>
       <p id="result-note" role="status" hidden></p>
       <dl id="progress"></dl>
+      <div id="description" hidden>
+        <h3 data-i18n="sets_title"></h3>
+        <p>
+          <button id="set-previous" type="button" data-i18n="previous"></button>
+          <span id="set-position" role="status"></span>
+          <button id="set-next" type="button" data-i18n="next"></button>
+        </p>
+        <div class="scroll"><table id="choice-set"></table></div>
+        <h3 data-i18n="levels_title"></h3>
+        <div class="scroll"><table id="levels"></table></div>
+        <div id="samples-box">
+          <h3 data-i18n="samples_title"></h3>
+          <p data-i18n="samples_help"></p>
+          <p id="samples-blocks" data-i18n="samples_blocks" hidden></p>
+          <div class="scroll"><table id="samples"></table></div>
+        </div>
+        <h3 data-i18n="balance_title"></h3>
+        <p id="balance"></p>
+        <h3 data-i18n="matrix_title"></h3>
+      </div>
       <div class="scroll"><table id="design"></table></div>
       <dl id="versions"></dl>
     </section>

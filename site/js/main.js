@@ -2,8 +2,10 @@
 // Everything shown depends on `state`; after changing it, call render().
 
 import { Engine } from "./engine.js";
-import { Form } from "./form.js";
-import { language, savedLanguage, setLanguage, t } from "./i18n.js";
+import { Form, technicalPart } from "./form.js";
+import { number, savedLanguage, setLanguage, t } from "./i18n.js";
+import { fillList } from "./html.js";
+import { drawResults } from "./results.js";
 
 const $ = id => document.getElementById(id);
 
@@ -27,7 +29,11 @@ const engine = new Engine(event => {
     state.problems = event.problems;
     state.summary = event.summary;
     state.utilities = event.utilities;
+    form.showUtilities(event.utilities.map(utility => utility.name));
     form.showProblems(event.problems);
+    describe();
+  } else if (event.event === "results") {
+    if (event.id === lastDescription) state.result.description = event.results;
   } else if (event.event === "error") {
     engine.stop();
     state.status = "error";
@@ -39,11 +45,14 @@ const engine = new Engine(event => {
     // start, improvement, progress or done
     const { result } = state;
     if (event.event === "start") result.initial = event.perf;
-    if (event.event === "done") state.status = "done";
     result.current = event.perf;
     result.iteration = event.iteration;
     result.elapsed = event.elapsed;
-    if (event.design) result.design = event.design;
+    if (event.design) result.design = withNumbers(event.design);
+    if (event.event === "done") {
+      state.status = "done";
+      describe();
+    }
   }
   render();
 });
@@ -54,6 +63,27 @@ function checkModel() {
   lastCheck += 1;
   if (["loading", "stopping", "error"].includes(state.status)) return;   // checked when ready
   engine.send({ type: "check", id: lastCheck, project: form.project });
+}
+
+// Asks Python for the summary and the choice sets of the last design. It uses the names, labels
+// and blocks that are now in the form, unless the model has changed since the optimisation.
+let lastDescription = 0;
+function describe() {
+  const { result, status } = state;
+  if (!result?.design || !["done", "stopped"].includes(status)) return;
+  const outdated = technicalPart(form.project) !== technicalPart(result.project);
+  if (!outdated && !state.summary) return;   // called again when the form is checked and correct
+  if (outdated && result.description) return;
+  lastDescription += 1;
+  engine.send({
+    type: "results", id: lastDescription, project: outdated ? result.project : form.project, design: result.design,
+  });
+}
+
+// While it runs, the engine sends the design without the column CS.
+function withNumbers({ columns, rows }) {
+  if (columns[0] === "CS") return { columns, rows };
+  return { columns: ["CS", ...columns], rows: rows.map((row, i) => [i + 1, ...row]) };
 }
 
 let timer;
@@ -76,8 +106,6 @@ function modelStatus() {
   return ["incomplete", t("model_incomplete", { count: state.problems.filter(problem => !problem.warning).length })];
 }
 
-const number = (value, options) => new Intl.NumberFormat(language, options).format(value);
-
 // Value of the criterion. The engine sends null when it is infinite.
 const criterionValue = value => value === null
   ? t("infinite") : number(value, { minimumSignificantDigits: 6, maximumSignificantDigits: 6 });
@@ -87,20 +115,9 @@ function resultNote() {
   const { result, status } = state;
   if (status === "failed") return ["failed", t("result_failed")];
   if (!result || result.initial === undefined) return null;
-  if (JSON.stringify(form.project) !== result.project) return ["outdated", t("result_outdated")];
+  if (technicalPart(form.project) !== technicalPart(result.project)) return ["outdated", t("result_outdated")];
   if (result.current === null && ["done", "stopped"].includes(status)) return ["infinite", t("result_infinite")];
   return null;
-}
-
-function make(tag, text) {
-  const element = document.createElement(tag);
-  element.textContent = text;
-  return element;
-}
-
-// Fills a <dl> with [name, value] pairs.
-function fillList(list, pairs) {
-  list.replaceChildren(...pairs.flatMap(([name, value]) => [make("dt", name), make("dd", value)]));
 }
 
 function render() {
@@ -134,36 +151,22 @@ function render() {
     [t("iteration"), number(result.iteration)],
     [t("elapsed"), number(result.elapsed, { style: "unit", unit: "second", maximumFractionDigits: 1 })],
   ]);
-  renderDesign(result?.design ?? null);
-}
-
-let shownDesign = null;
-function renderDesign(design) {
-  if (design === shownDesign) return;   // rebuilding the table is the slow part
-  shownDesign = design;
-  if (!shownDesign) return $("design").replaceChildren();
-  const row = (tag, values) => {
-    const tr = document.createElement("tr");
-    tr.append(...values.map(value => make(tag, value)));
-    return tr;
-  };
-  $("design").replaceChildren(
-    row("th", shownDesign.columns),
-    ...shownDesign.rows.map(values => row("td", values)),
-  );
+  drawResults(result);
 }
 
 function run() {
+  lastDescription += 1;   // ignore a summary of the previous design that has not arrived yet
   state.status = "running";
   state.error = "";
   state.result = {
-    project: JSON.stringify(form.project),   // to know later if the form has changed
+    project: structuredClone(form.project),   // a copy, to know later if the form has changed
     criterion: form.project.design.criterion,
     initial: undefined,   // values of the criterion: undefined = none yet, null = infinite
     current: undefined,
     iteration: 0,
     elapsed: 0,
     design: null,         // {columns: [...], rows: [[...], ...]}
+    description: null,    // see describe() in py/results.py
   };
   engine.send({ type: "optimise", project: form.project });
   render();
@@ -186,6 +189,7 @@ async function changeLanguage(code) {
   await setLanguage(code);
   $("language").value = code;
   form.draw();
+  drawResults(null);   // to draw them again in the new language
   render();
 }
 

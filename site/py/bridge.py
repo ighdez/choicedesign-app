@@ -9,6 +9,7 @@ from importlib.metadata import version
 
 import model
 import optimise
+import results
 
 PACKAGES = ('choicedesign', 'numpy', 'pandas', 'openpyxl')
 
@@ -58,7 +59,15 @@ def _optimise(request, send):
     send(json.dumps(_event('done', perf, n_iter, time.time() - start, design)))
 
 
-REQUESTS = {'check': _check, 'optimise': _optimise}
+def _results(request, send):
+    built, _, _ = model.check(request['project'])
+    if built is None:
+        raise ValueError('The model has problems')   # the page does not allow this
+    summary = results.describe(built, results.read_design(request['design']))
+    send(json.dumps({'event': 'results', 'id': request['id'], 'results': summary}))
+
+
+REQUESTS = {'check': _check, 'optimise': _optimise, 'results': _results}
 
 
 def handle(text, send):

@@ -46,3 +46,9 @@ fieldset { border: 1px solid var(--line); }
 #wtp-options { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
 #wtp-options label { flex: none; display: block; }
 #result-note { border-left: 4px solid var(--accent); padding-left: .8rem; }
+
+/* Results */
+#levels td, #levels th, #samples td:first-child, #samples th:first-child { text-align: left; }
+#choice-set th, #choice-set td { text-align: center; padding: .4rem 1rem; border: 1px solid var(--line); }
+#choice-set th[scope=row] { text-align: left; }
+#set-position { margin: 0 .5rem; }

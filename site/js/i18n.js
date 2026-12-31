@@ -11,6 +11,9 @@ export function t(key, values = {}) {
   return (texts[key] ?? key).replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
 }
 
+// A number as it is written in the current language.
+export const number = (value, options) => new Intl.NumberFormat(language, options).format(value);
+
 // localStorage remembers values between visits. Some browsers block it, hence the try.
 export function savedLanguage() {
   try {

@@ -27,6 +27,8 @@ def write_example(page):
                 elif value:
                     box.fill(value)
     page.fill('#utilities', EXAMPLE['utilities'])
+    for i, name in enumerate(EXAMPLE['alternatives']):   # they appear when the utilities are understood
+        field(page, f'alternatives.{i}').fill(name)
     page.fill('#conditions', EXAMPLE['conditions'])
     field(page, 'design.criterion').select_option('c')   # shows the options for this criterion
     field(page, 'design.cost').select_option(EXAMPLE['design']['cost'])

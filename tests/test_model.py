@@ -15,7 +15,7 @@ EXAMPLE = json.loads((ROOT / 'site' / 'examples' / 'basic.json').read_text())
 
 
 def attribute(name, levels='1, 2, 3', labels=''):
-    return {'name': name, 'levels': levels, 'labels': labels}
+    return {'name': name, 'title': '', 'levels': levels, 'labels': labels}
 
 
 def parameter(name, prior='0.1', std='', asc=False):
@@ -23,13 +23,13 @@ def parameter(name, prior='0.1', std='', asc=False):
 
 
 def design(**changes):
-    return {'situations': '9', 'algorithm': 'swap', 'criterion': 'd', 'draws': '100', 'cost': '', 'wtp': [],
+    return {'situations': '9', 'blocks': '', 'algorithm': 'swap', 'criterion': 'd', 'draws': '100', 'cost': '', 'wtp': [],
             'iterations': '10', 'noimprovement': '', 'minutes': '', 'seed': '1'} | changes
 
 
 def small():
     return {'attributes': [attribute('a1'), attribute('a2')], 'parameters': [parameter('b')],
-            'utilities': 'V1 = b*a1\nV2 = b*a2', 'conditions': '', 'design': design()}
+            'utilities': 'V1 = b*a1\nV2 = b*a2', 'alternatives': [], 'conditions': '', 'design': design()}
 
 
 def found(project):
@@ -61,7 +61,7 @@ def test_alternatives_can_have_different_attributes_and_levels():
     project = {'attributes': [attribute('cost_bus', '1, 2.5'), attribute('cost_car', '10, 20, 30'), attribute('parking', '5')],
                'parameters': [parameter('b_cost', '-.1', '0.02'), parameter('b_parking', '-1e-1')],
                'utilities': 'V1 = b_cost*cost_bus\nV2 = b_cost*cost_car + b_parking*parking\nV3 = 0',
-               'conditions': '', 'design': design(situations='6')}
+               'alternatives': [], 'conditions': '', 'design': design(situations='6')}
     built, problems, _ = model.check(project)
     assert problems == []
     assert [x.levels for x in built.X] == [[1, 2.5], [10, 20, 30], [5]]
@@ -112,7 +112,7 @@ def test_at_least_one_attribute_and_one_parameter_that_is_not_an_asc():
     project = small()
     project['parameters'][0]['asc'] = True
     assert found(project) == [('parameters', 'no_parameters')]
-    assert ('attributes', 'no_attributes') in found({'attributes': [], 'parameters': [], 'utilities': 'V1 = 0\nV2 = 0', 'conditions': '', 'design': design()})
+    assert ('attributes', 'no_attributes') in found({'attributes': [], 'parameters': [], 'utilities': 'V1 = 0\nV2 = 0', 'alternatives': [], 'conditions': '', 'design': design()})
 
 
 @pytest.mark.parametrize('text, code', [
@@ -246,7 +246,7 @@ def test_too_few_situations_for_the_parameters():
     project = copy.deepcopy(EXAMPLE)   # 4 parameters and 3 alternatives, without the ASC
     project['parameters'].append(parameter('b_5'))
     project['utilities'] += ' + b_5*alt1_time'
-    project['design']['situations'] = '2'
+    project['design'] |= {'situations': '2', 'blocks': ''}
     assert ('design.situations', 'situations_few') in found(project)
     project['design']['situations'] = '3'
     assert found(project) == []
@@ -261,3 +261,30 @@ def test_candidates_of_fedorov(levels, code):
     assert found(project) == ([('design.algorithm', code)] if code else [])
     project['design']['algorithm'] = 'swap'
     assert found(project) == []
+
+
+def test_visible_names():
+    built = model.check(EXAMPLE)[0]
+    assert built.titles == {f'alt{j}_{n}': title for j in (1, 2) for n, title in (
+        ('mode', 'Mode'), ('cost', 'Cost'), ('time', 'Travel time'))}
+    assert built.alternatives == ['Trip A', 'Trip B', 'Neither']
+    built = model.check(small() | {'alternatives': ['', ' Car ', 'left over']})[0]
+    assert built.titles == {'a1': 'a1', 'a2': 'a2'} and built.alternatives == [None, 'Car']
+
+    project = copy.deepcopy(EXAMPLE)
+    project['attributes'][5]['title'] = 'Cost'
+    problem, = model.check(project)[1]
+    assert (problem.field, problem.code, problem.values) == (
+        'attributes.5.title', 'title_repeated', {'title': 'Cost', 'utility': 'V2'})
+
+
+@pytest.mark.parametrize('blocks, value, code', [
+    ('', None, None), ('1', None, None), ('3', 3, None), ('9', 9, None),
+    ('2', None, 'blocks_uneven'), ('18', None, 'blocks_uneven'), ('0', None, 'whole_invalid'), ('x', None, 'whole_invalid')])
+def test_blocks(blocks, value, code):
+    project = small()
+    project['design']['blocks'] = blocks
+    built, _, _ = model.check(project)
+    assert found(project) == ([('design.blocks', code)] if code else [])
+    if not code:
+        assert built.blocks == value

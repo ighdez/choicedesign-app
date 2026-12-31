@@ -2,11 +2,12 @@
 
 A project is a dict with text exactly as it was typed::
 
-    {'attributes': [{'name': 'alt1_cost', 'levels': '0, 3, 5', 'labels': ''}, ...],
+    {'attributes': [{'name': 'alt1_cost', 'title': 'Cost', 'levels': '0, 3, 5', 'labels': ''}, ...],
      'parameters': [{'name': 'b_cost', 'prior': '-0.1', 'std': '', 'asc': False}, ...],
      'utilities': 'V1 = b_cost * alt1_cost\\nV2 = b_cost * alt2_cost',
+     'alternatives': ['Bus', ''],                      # names, by position; can be missing
      'conditions': 'alt1_cost > 0',                    # one per line, can be empty
-     'design': {'situations': '18', 'algorithm': 'swap', 'criterion': 'd', 'draws': '100',
+     'design': {'situations': '18', 'blocks': '', 'algorithm': 'swap', 'criterion': 'd', 'draws': '100',
                 'cost': 'b_cost', 'wtp': ['b_time'],   # only for the C criterion
                 'iterations': '5000', 'noimprovement': '', 'minutes': '', 'seed': '42'}}
 
@@ -58,8 +59,12 @@ class Model:
     parameters: list
     V: dict
     labels: dict      # {attribute name: {level: label}}
+    titles: dict      # {attribute name: name shown to respondents}
+    used: dict        # {alternative: names used in its utility}
+    alternatives: list  # names of the alternatives, None if the user did not write one
     conditions: list  # texts
     situations: int
+    blocks: int       # or None
     options: dict     # arguments for EffDesign.optimise
 
 
@@ -73,14 +78,18 @@ def check(project):
     names = _check_names(project, problems)
     X, labels = _read_attributes(project['attributes'], names, problems)
     parameters = _read_parameters(project['parameters'], names, problems)
-    V, understood = _read_utilities(project['utilities'], names, X, parameters, problems)
+    V, used, understood = _read_utilities(project['utilities'], names, X, parameters, problems)
     # Some checks need to know the levels
     levels_correct = not any(p.field.startswith('attributes') and p.field.endswith('levels') for p in problems)
+    titles = _read_titles(project['attributes'], names, used, problems)
     conditions = _read_conditions(project['conditions'], X, levels_correct, problems)
-    situations, options = _read_design(project['design'], X, levels_correct, parameters, V, problems)
+    situations, blocks, options = _read_design(project['design'], X, levels_correct, parameters, V, problems)
     model = None
     if all(problem.warning for problem in problems):
-        model = Model(list(X.values()), list(parameters.values()), V, labels, conditions, situations, options)
+        written = [name.strip() for name in project['alternatives']]
+        alternatives = [name or None for name in (written + [''] * len(V))[:len(V)]]
+        model = Model(list(X.values()), list(parameters.values()), V, labels, titles, used, alternatives,
+                      conditions, situations, blocks, options)
     return model, problems, understood
 
 
@@ -198,9 +207,9 @@ def _split_utilities(text, problems):
 
 
 def _read_utilities(text, names, X, parameters, problems):
-    """Return the expressions, and the text of each utility as it was understood."""
+    """Return the expressions, the names in each one, and their text as it was understood."""
     texts = _split_utilities(text, problems) or {}
-    V, used = {}, set()
+    V, used = {}, {}
     understood = [{'name': f'V{number}', 'text': None} for number in texts]
     for shown, (number, formula) in zip(understood, texts.items()):
         utility = {'utility': shown['name']}
@@ -218,12 +227,28 @@ def _read_utilities(text, names, X, parameters, problems):
         # Already accepted by parse_utility, so this only rewrites it and lists its names
         tree = ast.parse(formula, mode='eval')
         shown['text'] = ast.unparse(tree)
-        used |= {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
+        used[number] = {node.id for node in ast.walk(tree) if isinstance(node, ast.Name)}
     if len(V) == len(texts) >= 2:  # otherwise the names may be in what is missing
         for where, name in names.items():
-            if name not in used:
+            if not any(name in inside for inside in used.values()):
                 problems.append(Problem(f'{where}.name', 'unused', {'name': name}))
-    return V, understood
+    return V, used, understood
+
+
+def _read_titles(items, names, used, problems):
+    """Names shown to respondents. Attributes of several alternatives share the same one."""
+    titles = {}
+    for i, item in enumerate(items):
+        name = names.get(f'attributes.{i}')
+        if name is None:
+            continue
+        title = item['title'].strip() or name
+        for number, inside in used.items():
+            if name in inside and any(titles[other] == title for other in titles if other in inside):
+                problems.append(Problem(f'attributes.{i}.title', 'title_repeated', {'title': title, 'utility': f'V{number}'}))
+                break
+        titles[name] = title
+    return titles
 
 
 def _read_conditions(text, X, levels_correct, problems):
@@ -274,7 +299,7 @@ def _whole(text, low, high):
 
 
 def _read_design(design, X, levels_correct, parameters, V, problems):
-    """Return the number of choice situations and the arguments for EffDesign.optimise."""
+    """Return the choice situations, the blocks and the arguments for EffDesign.optimise."""
     def problem(name, code, values=None, warning=False):
         problems.append(Problem(f'design.{name}', code, values or {}, warning=warning))
 
@@ -292,6 +317,12 @@ def _read_design(design, X, levels_correct, parameters, V, problems):
     estimated = [p for p in parameters.values() if not isinstance(p, ASC)]
     if situations:
         _check_size(situations, X if levels_correct else {}, estimated, V, problem)
+
+    blocks = None
+    if design['blocks'].strip():
+        blocks = whole('blocks', 1, MAX_SITUATIONS)
+        if blocks and situations and situations % blocks:
+            problem('blocks', 'blocks_uneven', {'situations': situations})
 
     options = {'algorithm': design['algorithm'], 'criterion': design['criterion']}
     if options['algorithm'] not in ALGORITHMS or options['criterion'] not in CRITERIA:
@@ -323,7 +354,7 @@ def _read_design(design, X, levels_correct, parameters, V, problems):
     if not any(design[name].strip() for name in ('iterations', 'noimprovement', 'minutes')):
         problem('iterations', 'limit_missing')
     options['seed'] = whole('seed', 0, MAX_SEED)
-    return situations, options
+    return situations, None if blocks == 1 else blocks, options
 
 
 def _check_size(situations, X, estimated, V, problem):

@@ -9,6 +9,7 @@ from playwright.sync_api import expect
 
 import model
 import optimise
+import results
 from conftest import ROOT, field, load_example, wait_status
 
 EXAMPLE = json.loads((ROOT / 'site' / 'examples' / 'basic.json').read_text())
@@ -80,9 +81,10 @@ def test_optimise_shows_the_result(page):
     assert float(current) == pytest.approx(perf, rel=1e-5) and float(current) < float(initial)
     assert iteration == f'{n_iter:,}'
     assert page.locator('#progress dt').first.inner_text() == 'Initial D-error'
+    expect(page.locator('#description')).to_be_visible()
     header, *rows = table(page)
-    assert header == list(design.columns)
-    assert [[float(x) for x in row] for row in rows] == design.to_numpy().tolist()
+    assert header == [*design.columns, 'Block']
+    assert [[float(x) for x in row[:-1]] for row in rows] == design.to_numpy().tolist()
 
     # Changing the form marks the result, and undoing the change removes the mark
     note = page.locator('#result-note')
@@ -97,6 +99,7 @@ def test_optimise_shows_the_result(page):
 def test_stop_keeps_the_design_and_python_comes_back(page, algorithm):
     load_example(page)
     field(page, 'design.algorithm').select_option(algorithm)
+    field(page, 'design.blocks').fill('')   # they would add a column to the table after stopping
     field(page, 'design.iterations').fill('100000000')
     page.click('#run')
     expect(page.locator('#design tr')).to_have_count(19)
@@ -115,6 +118,66 @@ def test_stop_keeps_the_design_and_python_comes_back(page, algorithm):
     page.click('#run')
     wait_status(page, 'done')
     assert page.locator('#progress dd').nth(2).inner_text() == str(local(algorithm=algorithm, iterations='5')[2])
+
+
+def choice_set(page):
+    return page.eval_on_selector_all('#choice-set tr', 'rows => rows.map(r => [...r.cells].map(c => c.textContent))')
+
+
+def test_choice_sets_follow_the_form_without_optimising_again(page):
+    load_example(page)
+    page.click('#run')
+    expect(page.locator('#description')).to_be_visible()
+    built = model.check(EXAMPLE)[0]
+    sets = results.describe(built, local()[0])['choice_sets']
+
+    def expected(i, titles={}, names=('Trip A', 'Trip B', 'Neither')):
+        return [['', *names]] + [[titles.get(row['title'], row['title']), *(v or '–' for v in row['values'])] for row in sets[i]['rows']]
+
+    position = page.locator('#set-position')
+    expect(position).to_have_text(f"Choice situation 1 of 18, block {sets[0]['block']}")
+    assert choice_set(page) == expected(0)
+    expect(page.locator('#set-previous')).to_be_disabled()
+    for _ in range(17):
+        page.click('#set-next')
+    expect(page.locator('#set-next')).to_be_disabled()
+    assert choice_set(page) == expected(17)
+
+    # Names, labels and blocks change what is shown, and the result is still up to date
+    before = table(page)
+    for i in (1, 4):
+        field(page, f'attributes.{i}.title').fill('Price')
+    field(page, 'alternatives.0').fill('<b>Plane</b>')
+    field(page, 'design.blocks').fill('')
+    expect(position).to_have_text('Choice situation 18 of 18')
+    assert choice_set(page) == expected(17, {'Cost': 'Price'}, ('<b>Plane</b>', 'Trip B', 'Neither'))
+    assert table(page) == [row[:-1] for row in before]
+    expect(page.locator('#result-note')).to_be_hidden()
+
+    page.select_option('#language', 'es')
+    expect(position).to_have_text('Situación de elección 18 de 18')
+    # A change in the model does not touch the result
+    field(page, 'attributes.1.levels').fill('0, 1, 2')
+    expect(page.locator('#result-note')).to_have_attribute('data-kind', 'outdated')
+    page.wait_for_timeout(600)
+    assert choice_set(page) == expected(17, {'Cost': 'Price'}, ('<b>Plane</b>', 'Trip B', 'Neither'))
+
+
+def test_stopped_design_is_described_and_changes_while_running_are_safe(page):
+    load_example(page)
+    field(page, 'design.iterations').fill('100000000')
+    page.click('#run')
+    expect(page.locator('#design tr')).to_have_count(19)
+    expect(page.locator('#description')).to_be_hidden()
+    field(page, 'attributes.0.labels').fill('only one')   # wrong while it runs
+    page.click('#stop')
+    wait_status(page, 'stopped')
+    expect(field(page, 'attributes.0.labels.problem')).to_contain_text('one label per level')
+    expect(page.locator('#description')).to_be_hidden()
+    field(page, 'attributes.0.labels').fill('X, Y, Z')
+    expect(page.locator('#description')).to_be_visible()
+    expect(page.locator('#levels tr').nth(1)).to_contain_text('X: ')
+    expect(page.locator('#status')).to_have_attribute('data-status', 'stopped')
 
 
 def test_infinite_error_is_explained(page):

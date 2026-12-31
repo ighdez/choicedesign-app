@@ -1,11 +1,11 @@
 {
   "attributes": [
-    { "name": "alt1_mode", "levels": "1, 2, 3", "labels": "Bus, Metro, Bicycle" },
-    { "name": "alt1_cost", "levels": "0, 3, 5", "labels": "" },
-    { "name": "alt1_time", "levels": "10, 20, 30", "labels": "" },
-    { "name": "alt2_mode", "levels": "1, 2, 3", "labels": "Bus, Metro, Bicycle" },
-    { "name": "alt2_cost", "levels": "0, 3, 5", "labels": "" },
-    { "name": "alt2_time", "levels": "10, 20, 30", "labels": "" }
+    { "name": "alt1_mode", "title": "Mode", "levels": "1, 2, 3", "labels": "Bus, Metro, Bicycle" },
+    { "name": "alt1_cost", "title": "Cost", "levels": "0, 3, 5", "labels": "" },
+    { "name": "alt1_time", "title": "Travel time", "levels": "10, 20, 30", "labels": "" },
+    { "name": "alt2_mode", "title": "Mode", "levels": "1, 2, 3", "labels": "Bus, Metro, Bicycle" },
+    { "name": "alt2_cost", "title": "Cost", "levels": "0, 3, 5", "labels": "" },
+    { "name": "alt2_time", "title": "Travel time", "levels": "10, 20, 30", "labels": "" }
   ],
   "parameters": [
     { "name": "asc_none", "prior": "-1", "std": "", "asc": true },
@@ -15,9 +15,10 @@
     { "name": "b_time", "prior": "-0.02", "std": "", "asc": false }
   ],
   "utilities": "V1 = b_mode2*(alt1_mode==2) + b_mode3*(alt1_mode==3) + b_cost*alt1_cost + b_time*alt1_time\nV2 = b_mode2*(alt2_mode==2) + b_mode3*(alt2_mode==3) + b_cost*alt2_cost + b_time*alt2_time\nV3 = asc_none",
+  "alternatives": ["Trip A", "Trip B", "Neither"],
   "conditions": "if alt1_mode == 3 then alt1_cost == 0\nif alt2_mode == 3 then alt2_cost == 0",
   "design": {
-    "situations": "18", "algorithm": "swap", "criterion": "d", "draws": "100", "cost": "b_cost", "wtp": ["b_time"],
+    "situations": "18", "blocks": "2", "algorithm": "swap", "criterion": "d", "draws": "100", "cost": "b_cost", "wtp": ["b_time"],
     "iterations": "5000", "noimprovement": "", "minutes": "", "seed": "42"
   }
 }

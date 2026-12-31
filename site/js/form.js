@@ -8,8 +8,8 @@ const $ = id => document.getElementById(id);
 // What each table asks for. `make` creates an empty row.
 const TABLES = {
   attributes: {
-    fields: ["name", "levels", "labels"],
-    make: () => ({ name: "", levels: "", labels: "" }),
+    fields: ["name", "title", "levels", "labels"],
+    make: () => ({ name: "", title: "", levels: "", labels: "" }),
   },
   parameters: {
     fields: ["name", "prior", "std", "asc"],
@@ -24,18 +24,28 @@ export const emptyProject = () => ({
   attributes: [TABLES.attributes.make()],
   parameters: [TABLES.parameters.make()],
   utilities: "",
+  alternatives: [],
   conditions: "",
   design: {
-    situations: "", algorithm: "swap", criterion: "d", draws: "100", cost: "", wtp: [],
+    situations: "", blocks: "", algorithm: "swap", criterion: "d", draws: "100", cost: "", wtp: [],
     iterations: ITERATIONS.swap, noimprovement: "", minutes: "", seed: "42",
   },
 });
 
 const TEXTS = ["utilities", "conditions"];   // text boxes with one item per line
 
+// The part of a project that determines the design, as text. The rest (visible names, labels
+// and blocks) can change without having to optimise again.
+export function technicalPart(project) {
+  const { attributes, alternatives, design, ...rest } = project;
+  const { blocks, ...options } = design;
+  return JSON.stringify([attributes.map(({ name, levels }) => [name, levels]), rest, options]);
+}
+
 export class Form {
   project = emptyProject();
   #problems = [];
+  #utilities = [];   // names of the utilities: V1, V2...
   #onChange;
 
   constructor(onChange) {
@@ -76,6 +86,7 @@ export class Form {
     for (const name of TEXTS) $(name).value = this.project[name];
     this.#drawNames();
     this.#drawDesign();
+    this.#drawAlternatives();
     this.showProblems(this.#problems);
   }
 
@@ -187,7 +198,7 @@ export class Form {
       input.type = "text";
       input.value = item[field];
       input.autocomplete = "off";
-      input.spellcheck = field === "labels";
+      input.spellcheck = ["title", "labels"].includes(field);
       input.disabled = field === "std" && item.asc;
       input.addEventListener("input", () => {
         if (field === "name" && group === "parameters") this.#rename(item.name.trim(), input.value.trim());
@@ -210,6 +221,34 @@ export class Form {
     box.hidden = true;
     input.setAttribute("aria-describedby", box.id);
     return box;
+  }
+
+  // An input for the name of each alternative: as many as utilities.
+  showUtilities(names) {
+    if (names.join() === this.#utilities.join()) return;
+    this.#utilities = names;
+    this.#drawAlternatives();
+  }
+
+  #drawAlternatives() {
+    const { alternatives } = this.project;
+    $("alternatives-box").hidden = this.#utilities.length === 0;
+    $("alternatives").replaceChildren(...this.#utilities.map((name, i) => {
+      const label = document.createElement("label");
+      const input = document.createElement("input");
+      input.id = `alternatives.${i}`;
+      input.type = "text";
+      input.autocomplete = "off";
+      input.placeholder = t("alternative", { number: i + 1 });
+      input.value = alternatives[i] ?? "";
+      input.addEventListener("input", () => {
+        while (alternatives.length < i) alternatives.push("");
+        alternatives[i] = input.value;
+        this.#onChange();
+      });
+      label.append(name, input);
+      return label;
+    }));
   }
 
   // Buttons that write a name in the utilities, where the cursor is.
