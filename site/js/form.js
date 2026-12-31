@@ -1,0 +1,180 @@
+// The model form: attributes, parameters and utilities.
+// `project` holds the text exactly as typed; py/model.py is what checks and understands it.
+
+import { t } from "./i18n.js";
+
+const $ = id => document.getElementById(id);
+
+// What each table asks for. `make` creates an empty row.
+const TABLES = {
+  attributes: {
+    fields: ["name", "levels", "labels"],
+    make: () => ({ name: "", levels: "", labels: "" }),
+  },
+  parameters: {
+    fields: ["name", "prior", "std", "asc"],
+    make: () => ({ name: "", prior: "", std: "", asc: false }),
+  },
+};
+
+export const emptyProject = () => ({
+  attributes: [TABLES.attributes.make()],
+  parameters: [TABLES.parameters.make()],
+  utilities: "",
+});
+
+export class Form {
+  project = emptyProject();
+  #problems = [];
+  #onChange;
+
+  constructor(onChange) {
+    this.#onChange = onChange;
+    for (const group of Object.keys(TABLES)) {
+      $(`add-${group}`).addEventListener("click", () => {
+        this.project[group].push(TABLES[group].make());
+        this.#changedRows(group);
+        this.#input(group, this.project[group].length - 1, "name").focus();
+      });
+    }
+    $("utilities").addEventListener("input", () => {
+      this.project.utilities = $("utilities").value;
+      this.#onChange();
+    });
+  }
+
+  load(project) {
+    this.project = project;
+    this.draw();
+    this.#onChange();
+  }
+
+  // Is there anything the user would lose?
+  isEmpty() {
+    return JSON.stringify(this.project) === JSON.stringify(emptyProject());
+  }
+
+  // Builds everything again. Needed when rows or the language change, not while typing:
+  // replacing an input would take the cursor out of it.
+  draw() {
+    for (const group of Object.keys(TABLES)) this.#drawRows(group);
+    $("utilities").value = this.project.utilities;
+    this.#drawNames();
+    this.showProblems(this.#problems);
+  }
+
+  #changedRows(group) {
+    this.#problems = [];   // they point to rows by position, which may have changed
+    this.#drawRows(group);
+    this.#drawNames();
+    this.#onChange();
+  }
+
+  #input(group, row, field) {
+    return $(`${group}.${row}.${field}`);
+  }
+
+  #drawRows(group) {
+    $(group).replaceChildren(...this.project[group].map((item, row) => {
+      const tr = document.createElement("tr");
+      for (const field of TABLES[group].fields) tr.append(this.#cell(group, item, row, field));
+
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = t("remove");
+      remove.setAttribute("aria-label", t("remove_row", { number: row + 1 }));
+      remove.addEventListener("click", () => {
+        this.project[group].splice(row, 1);
+        this.#changedRows(group);
+        $(`add-${group}`).focus();
+      });
+      const last = document.createElement("td");
+      last.append(remove);
+      tr.append(last);
+      return tr;
+    }));
+  }
+
+  #cell(group, item, row, field) {
+    const td = document.createElement("td");
+    const label = t(`${group}_${field}`);
+    td.dataset.label = label;   // shown by the style sheet on narrow screens
+    const input = document.createElement("input");
+    input.id = `${group}.${row}.${field}`;
+    input.setAttribute("aria-label", `${label} ${row + 1}`);
+
+    if (field === "asc") {
+      input.type = "checkbox";
+      input.checked = item.asc;
+      input.addEventListener("change", () => {
+        item.asc = input.checked;
+        this.#input(group, row, "std").disabled = item.asc;
+        this.#onChange();
+      });
+    } else {
+      input.type = "text";
+      input.value = item[field];
+      input.autocomplete = "off";
+      input.spellcheck = field === "labels";
+      input.disabled = field === "std" && item.asc;
+      input.addEventListener("input", () => {
+        item[field] = input.value;
+        if (field === "name") this.#drawNames();
+        this.#onChange();
+      });
+    }
+    td.append(input, this.#problemBox(input));
+    return td;
+  }
+
+  #problemBox(input) {
+    const box = document.createElement("p");
+    box.id = `${input.id}.problem`;
+    box.className = "problem";
+    box.hidden = true;
+    input.setAttribute("aria-describedby", box.id);
+    return box;
+  }
+
+  // Buttons that write a name in the utilities, where the cursor is.
+  #drawNames() {
+    for (const group of Object.keys(TABLES)) {
+      const names = this.project[group].map(item => item.name.trim()).filter(name => name);
+      $(`names-${group}`).replaceChildren(...names.map(name => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = name;
+        button.addEventListener("click", () => {
+          const box = $("utilities");
+          box.setRangeText(name, box.selectionStart, box.selectionEnd, "end");
+          box.focus();
+          box.dispatchEvent(new Event("input"));
+        });
+        return button;
+      }));
+    }
+  }
+
+  // Each problem is {field, code, values, detail}; `field` is the id of the input.
+  showProblems(problems) {
+    this.#problems = problems;
+    for (const box of document.querySelectorAll(".problem")) {
+      const field = box.id.replace(/\.problem$/, "");
+      const own = problems.filter(problem => problem.field === field);
+      box.hidden = own.length === 0;
+      box.replaceChildren(...own.flatMap(({ code, values, detail }) => {
+        const message = document.createElement("span");
+        message.textContent = t(`problem_${code}`, values);
+        if (!detail) return [message];
+        const more = document.createElement("small");
+        more.lang = "en";
+        more.textContent = detail;
+        return [message, more];
+      }));
+      // Something not written yet is a reminder, not a mistake.
+      const wrong = own.some(problem => problem.code !== "required");
+      box.classList.toggle("wrong", wrong);
+      $(field)?.setAttribute("aria-invalid", String(wrong));
+    }
+  }
+}

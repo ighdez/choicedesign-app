@@ -17,11 +17,21 @@ def test_languages_have_the_same_keys_and_no_empty_text():
 
 def test_every_key_is_used_and_exists():
     html = (SITE / 'index.html').read_text()
+    scripts = ''.join(path.read_text() for path in (SITE / 'js').glob('*.js'))
     main = (SITE / 'js' / 'main.js').read_text()
-    used = set(re.findall(r'data-i18n="(\w+)"', html)) | set(re.findall(r'\bt\("(\w+)"\)', main))
+    used = set(re.findall(r'data-i18n="(\w+)"', html)) | set(re.findall(r'\bt\("(\w+)"', scripts))
+    # Names of fields, in form.js, and of problems, in model.py
+    for group, fields in re.findall(r'(\w+): \{\s+fields: \[(.*?)\]', scripts):
+        used |= {f'{group}_{name}' for name in re.findall(r'"(\w+)"', fields)}
+    used |= {f'problem_{code}' for code in re.findall(r"Problem\([^,]+, '(\w+)'", (SITE / 'py' / 'model.py').read_text())}
     status = {k for k in TEXTS['en'] if k.startswith('status_')}
     assert used | status == TEXTS['en'].keys()
     assert {f'status_{s}' for s in re.findall(r'status(?:: | = |.*\? |.*: )"(\w+)"', main)} <= status
+
+
+def test_languages_use_the_same_values():
+    for key, text in TEXTS['en'].items():
+        assert sorted(re.findall(r'\{\w+\}', text)) == sorted(re.findall(r'\{\w+\}', TEXTS['es'][key])), key
 
 
 def test_html_has_no_text_outside_the_language_files():

@@ -1,0 +1,18 @@
+{
+  "attributes": [
+    { "name": "alt1_mode", "levels": "1, 2, 3", "labels": "Bus, Metro, Bicycle" },
+    { "name": "alt1_cost", "levels": "0, 3, 5", "labels": "" },
+    { "name": "alt1_time", "levels": "10, 20, 30", "labels": "" },
+    { "name": "alt2_mode", "levels": "1, 2, 3", "labels": "Bus, Metro, Bicycle" },
+    { "name": "alt2_cost", "levels": "0, 3, 5", "labels": "" },
+    { "name": "alt2_time", "levels": "10, 20, 30", "labels": "" }
+  ],
+  "parameters": [
+    { "name": "asc_none", "prior": "-1", "std": "", "asc": true },
+    { "name": "b_mode2", "prior": "0.2", "std": "", "asc": false },
+    { "name": "b_mode3", "prior": "-0.4", "std": "", "asc": false },
+    { "name": "b_cost", "prior": "-0.1", "std": "", "asc": false },
+    { "name": "b_time", "prior": "-0.02", "std": "", "asc": false }
+  ],
+  "utilities": "V1 = b_mode2*(alt1_mode==2) + b_mode3*(alt1_mode==3) + b_cost*alt1_cost + b_time*alt1_time\nV2 = b_mode2*(alt2_mode==2) + b_mode3*(alt2_mode==3) + b_cost*alt2_cost + b_time*alt2_time\nV3 = asc_none"
+}

@@ -16,10 +16,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
+class Server(http.server.ThreadingHTTPServer):
+    # Browsers open several connections at once; with the default of 5, some can be refused
+    request_queue_size = 128
+
+
 def make_server(port=0, site=SITE):
     """Server on this computer only. Port 0 picks a free one."""
     handler = functools.partial(Handler, directory=str(site))
-    return http.server.ThreadingHTTPServer(('127.0.0.1', port), handler)
+    return Server(('127.0.0.1', port), handler)
 
 
 if __name__ == '__main__':

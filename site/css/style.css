@@ -15,3 +15,26 @@ th, td { padding: .2rem .6rem; text-align: right; border-bottom: 1px solid var(-
 #error { color: var(--error); overflow-wrap: anywhere; }
 footer { margin-top: 2rem; border-top: 1px solid var(--line); font-size: .9rem; }
 [hidden] { display: none; }
+
+/* Model form */
+input, textarea { width: 100%; }
+input[type=checkbox] { width: auto; }
+textarea { font: .95rem/1.5 ui-monospace, monospace; padding: .6rem; resize: vertical; }
+table.form { width: 100%; margin-bottom: .5rem; }
+table.form th, table.form td { text-align: left; vertical-align: top; border: 0; padding: .2rem .5rem .2rem 0; }
+[aria-invalid=true] { outline: 2px solid var(--error); }
+.problem { margin: .2rem 0; font-size: .875rem; overflow-wrap: anywhere; }
+.problem.wrong { color: var(--error); }
+.problem > * { display: block; }
+#understood { font: .875rem/1.5 ui-monospace, monospace; border: 1px solid var(--line); padding: .6rem; margin: 0; }
+#understood dd { overflow-wrap: anywhere; }
+#understood.old { opacity: .5; }
+h3 { font-size: 1rem; margin-bottom: .3rem; }
+.names button { font: .875rem ui-monospace, monospace; margin: .1rem; }
+#model-status { font-weight: 600; border-block: 1px solid var(--line); padding: .8rem 0; }
+@media (max-width: 40rem) {
+  table.form thead { display: none; }
+  table.form tr { display: block; padding: .5rem 0; border-bottom: 1px solid var(--line); }
+  table.form td { display: block; }
+  table.form td::before { content: attr(data-label); font-size: .875rem; }
+}

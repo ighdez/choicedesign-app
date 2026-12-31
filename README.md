@@ -4,7 +4,8 @@ Free web interface for building efficient designs for discrete choice experiment
 It runs the [choicedesign](https://github.com/ighdez/choicedesign) Python package inside the browser,
 with [Pyodide](https://pyodide.org): there is no server, and the data never leaves the user's computer.
 
-**Under construction.** For now it loads the engine and runs a control calculation.
+**Under construction.** For now you can write a model (attributes, parameters and utilities),
+which is checked as you type, and run a control calculation with a fixed design.
 
 ## Run it locally
 
@@ -15,16 +16,18 @@ python3.14 -m venv .venv
 .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python scripts/fetch_vendor.py   # downloads Pyodide and the packages, checking each hash
 .venv/bin/python scripts/serve.py          # http://127.0.0.1:8000/
-.venv/bin/python -m pytest
+scripts/test_all.sh                         # every test, about a minute
 ```
 
 ## How it is organised
 
 - `site/` is exactly what gets published.
   - `index.html`, `css/`: the page.
-  - `js/main.js`: form and results. `js/engine.js`: starts and stops Python. `js/worker.js`: loads Python
+  - `js/main.js`: connects everything. `js/form.js`: the model form. `js/engine.js`: starts and stops Python. `js/worker.js`: loads Python
     in a background thread. `js/i18n.js`: languages.
-  - `py/`: Python code that connects the page with `choicedesign`.
+  - `py/model.py`: checks the model and builds it with `choicedesign`. `py/bridge.py`: messages between
+    the page and Python. `py/control.py`: the control calculation.
+  - `examples/`: example models.
   - `i18n/`: interface texts, one file per language, with the same keys.
   - `vendor.lock.json`: version, source and SHA-256 of every third-party file.
   - `vendor/`: those files. Not in git; created by `fetch_vendor.py`.

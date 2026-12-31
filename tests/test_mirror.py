@@ -9,7 +9,7 @@ RUN = '''request => new Promise(async (resolve, reject) => {
   const { Engine } = await import("/js/engine.js");
   const events = [];
   const engine = new Engine(event => {
-    if (event.event === "ready") return engine.run(request);
+    if (event.event === "ready") return engine.send(request);
     if (event.event === "error") { engine.stop(); return reject(new Error(event.message)); }
     if (event.event !== "progress") events.push(event);
     if (event.event === "done") { engine.stop(); resolve(events); }
@@ -25,7 +25,7 @@ def test_same_design_as_the_package(page, algorithm, iterations, seed):
     design, perf, n_iter = control.run(algorithm, iterations, seed, lambda i: local.append(i))
     local = [i for i in local if i['event'] != 'progress']
 
-    *steps, done = page.evaluate(RUN, dict(algorithm=algorithm, iterations=iterations, seed=seed))
+    *steps, done = page.evaluate(RUN, dict(type='control', algorithm=algorithm, iterations=iterations, seed=seed))
 
     assert done['design'] == {'columns': list(design.columns), 'rows': design.to_numpy().tolist()}
     assert done['iteration'] == n_iter

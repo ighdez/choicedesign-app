@@ -3,9 +3,11 @@
 import json
 import math
 import platform
+from dataclasses import asdict
 from importlib.metadata import version
 
 import control
+import model
 
 PACKAGES = ('choicedesign', 'numpy', 'pandas', 'openpyxl')
 
@@ -26,15 +28,34 @@ def ready(send):
     send(json.dumps({'event': 'ready', 'versions': versions}))
 
 
-def handle(text, send):
-    """Run one request, sending an event for the start, each improvement and the end."""
+def _check(request, send):
+    built, problems, understood = model.check(request['project'])
+    send(json.dumps({
+        'event': 'checked',
+        'id': request['id'],
+        'problems': [asdict(problem) for problem in problems],
+        'utilities': understood,
+        'summary': None if built is None else {
+            'alternatives': len(built.V), 'attributes': len(built.X), 'parameters': len(built.parameters)},
+    }))
+
+
+def _control(request, send):
     def notify(info):
         send(json.dumps(_event(info['event'], info['perf'], info['iteration'], info['design'])))
 
+    design, perf, n_iter = control.run(
+        request['algorithm'], request['iterations'], request['seed'], notify)
+    send(json.dumps(_event('done', perf, n_iter, design)))
+
+
+REQUESTS = {'check': _check, 'control': _control}
+
+
+def handle(text, send):
+    """Answer one request with one or more events."""
     try:
         request = json.loads(text)
-        design, perf, n_iter = control.run(
-            request['algorithm'], request['iterations'], request['seed'], notify)
-        send(json.dumps(_event('done', perf, n_iter, design)))
+        REQUESTS[request['type']](request, send)
     except Exception as error:
         send(json.dumps({'event': 'error', 'message': f'{type(error).__name__}: {error}'}))

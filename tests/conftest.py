@@ -51,4 +51,8 @@ def page(context, base_url):
 
 
 def wait_status(page, status, timeout=READY):
-    expect(page.locator('#status')).to_have_attribute('data-status', re.compile(f'^({status})$'), timeout=timeout)
+    """Wait for a status. If the engine fails instead, say why at once."""
+    box = page.locator('#status')
+    expect(box).to_have_attribute('data-status', re.compile(f'^({status}|error)$'), timeout=timeout)
+    if status != 'error':
+        assert box.get_attribute('data-status') != 'error', page.locator('#error').inner_text()

@@ -25,13 +25,57 @@
   <main>
     <p data-i18n="intro"></p>
 
+    <p><span data-i18n="engine"></span> <strong id="status" role="status"></strong></p>
+    <p id="error" role="alert" hidden></p>
+    <button id="retry" data-i18n="retry" hidden></button>
+
+    <p><button id="example" type="button" data-i18n="example"></button></p>
+
+    <!-- js/form.js fills the tables. An element "x.problem" shows the problems of the field "x". -->
     <section>
-      <h2 data-i18n="engine_title"></h2>
-      <p id="status" role="status"></p>
-      <p id="error" role="alert" hidden></p>
-      <button id="retry" data-i18n="retry" hidden></button>
-      <dl id="versions"></dl>
+      <h2 data-i18n="attributes_title"></h2>
+      <p data-i18n="attributes_help"></p>
+      <table class="form">
+        <thead><tr>
+          <th data-i18n="attributes_name"></th><th data-i18n="attributes_levels"></th>
+          <th data-i18n="attributes_labels"></th><td></td>
+        </tr></thead>
+        <tbody id="attributes"></tbody>
+      </table>
+      <p id="attributes.problem" class="problem" hidden></p>
+      <button id="add-attributes" type="button" data-i18n="add_attribute"></button>
     </section>
+
+    <section>
+      <h2 data-i18n="parameters_title"></h2>
+      <p data-i18n="parameters_help"></p>
+      <table class="form">
+        <thead><tr>
+          <th data-i18n="parameters_name"></th><th data-i18n="parameters_prior"></th>
+          <th data-i18n="parameters_std"></th><th data-i18n="parameters_asc"></th><td></td>
+        </tr></thead>
+        <tbody id="parameters"></tbody>
+      </table>
+      <p id="parameters.problem" class="problem" hidden></p>
+      <button id="add-parameters" type="button" data-i18n="add_parameter"></button>
+    </section>
+
+    <section>
+      <h2 id="utilities-title" data-i18n="utilities_title"></h2>
+      <p data-i18n="utilities_help"></p>
+      <p data-i18n="utilities_help_dummy"></p>
+      <textarea id="utilities" rows="6" wrap="off" spellcheck="false" autocomplete="off" aria-labelledby="utilities-title"
+        aria-describedby="utilities.problem" placeholder="V1 = b_cost * alt1_cost&#10;V2 = b_cost * alt2_cost"></textarea>
+      <p id="utilities.problem" class="problem" hidden></p>
+      <div id="understood-box" hidden>
+        <h3 data-i18n="understood_title"></h3>
+        <dl id="understood"></dl>
+      </div>
+      <p class="names"><span data-i18n="names_attributes"></span> <span id="names-attributes"></span></p>
+      <p class="names"><span data-i18n="names_parameters"></span> <span id="names-parameters"></span></p>
+    </section>
+
+    <p id="model-status" role="status"></p>
 
     <section>
       <h2 data-i18n="control_title"></h2>
@@ -55,6 +99,7 @@
       <button id="stop" data-i18n="stop" disabled></button>
       <dl id="progress"></dl>
       <div class="scroll"><table id="design"></table></div>
+      <dl id="versions"></dl>
     </section>
   </main>
   <footer>

@@ -5,8 +5,11 @@ let texts = {};
 
 export let language = "en";
 
-// Text for a key. A missing key shows the key itself, so the mistake is visible.
-export const t = key => texts[key] ?? key;
+// Text for a key, with {name} replaced by values.name.
+// A missing key shows the key itself, so the mistake is visible.
+export function t(key, values = {}) {
+  return (texts[key] ?? key).replace(/\{(\w+)\}/g, (match, name) => values[name] ?? match);
+}
 
 // localStorage remembers values between visits. Some browsers block it, hence the try.
 export function savedLanguage() {

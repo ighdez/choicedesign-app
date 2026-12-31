@@ -1,6 +1,6 @@
 // Talks to Python, which runs in a Web Worker: a background thread, so the page never freezes.
 // The two sides only exchange messages. The page sends a request; the worker answers with
-// events: {event: "ready" | "start" | "improvement" | "progress" | "done" | "error", ...}.
+// events: {event: "ready" | "start" | "improvement" | "progress" | "done" | "checked" | "error", ...}.
 
 export class Engine {
   #worker = null;   // "#" marks a private field, like a leading underscore in Python
@@ -24,7 +24,8 @@ export class Engine {
     this.#worker = worker;
   }
 
-  run(request) {
+  // request.type is one of those in REQUESTS, in py/bridge.py.
+  send(request) {
     this.#worker.postMessage(JSON.stringify(request));
   }
 

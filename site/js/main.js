@@ -1,7 +1,8 @@
-// The page: reads the form, asks the engine to work and shows what comes back.
+// The page: connects the form with the engine and shows what comes back.
 // Everything shown depends on `state`; after changing it, call render().
 
 import { Engine } from "./engine.js";
+import { Form } from "./form.js";
 import { language, savedLanguage, setLanguage, t } from "./i18n.js";
 
 const $ = id => document.getElementById(id);
@@ -15,12 +16,22 @@ const state = {
   current: undefined,
   iteration: undefined,
   design: null,        // {columns: [...], rows: [[...], ...]}
+  problems: null,      // what has to be fixed in the model; null = not checked yet
+  utilities: [],       // [{name, text}], as Python understood them
+  summary: null,       // {alternatives, attributes, parameters} of a valid model
 };
 
 const engine = new Engine(event => {
   if (event.event === "ready") {
     state.versions = event.versions;
     state.status = state.status === "stopping" ? "stopped" : "ready";
+    checkModel();
+  } else if (event.event === "checked") {
+    if (event.id !== lastCheck) return;   // the form changed after this was sent
+    state.problems = event.problems;
+    state.summary = event.summary;
+    state.utilities = event.utilities;
+    form.showProblems(event.problems);
   } else if (event.event === "error") {
     engine.stop();
     state.status = "error";
@@ -34,6 +45,34 @@ const engine = new Engine(event => {
   }
   render();
 });
+
+// Asks Python to check the model. Each request has a number, to recognise old answers.
+let lastCheck = 0;
+function checkModel() {
+  lastCheck += 1;
+  if (["loading", "stopping", "error"].includes(state.status)) return;   // checked when ready
+  engine.send({ type: "check", id: lastCheck, project: form.project });
+}
+
+let timer;
+const form = new Form(() => {
+  state.problems = state.summary = null;
+  lastCheck += 1;
+  clearTimeout(timer);
+  timer = setTimeout(checkModel, 250);   // wait for a pause in the typing
+  render();
+});
+
+async function loadExample() {
+  if (!form.isEmpty() && !confirm(t("replace_model"))) return;
+  form.load(await (await fetch("examples/basic.json")).json());
+}
+
+function modelStatus() {
+  if (!state.problems) return ["checking", t("model_checking")];
+  if (state.problems.length) return ["incomplete", t("model_incomplete", { count: state.problems.length })];
+  return ["valid", t("model_valid", state.summary)];
+}
 
 function number(value, digits = 0) {
   if (value === null) return t("infinite");
@@ -55,6 +94,13 @@ function render() {
   const { status } = state;
   $("status").textContent = t(`status_${status}`);
   $("status").dataset.status = status;
+  const [model, text] = modelStatus();
+  $("model-status").textContent = text;
+  $("model-status").dataset.status = model;
+  // While something is being checked, the previous reading stays there, dimmed.
+  $("understood").classList.toggle("old", !state.problems);
+  $("understood-box").hidden = state.utilities.length === 0;
+  fillList($("understood"), state.utilities.map(({ name, text }) => [`${name} =`, text ?? t("understood_not")]));
   $("error").textContent = state.invalid ? t("error_input") : state.error;
   $("error").hidden = !$("error").textContent;
   $("retry").hidden = status !== "error";
@@ -93,7 +139,7 @@ function run() {
     && Number.isInteger(seed) && seed >= 0 && seed <= 4294967295);
   if (!state.invalid) {
     Object.assign(state, { status: "running", error: "", initial: undefined, design: null });
-    engine.run({ algorithm: $("algorithm").value, iterations, seed });
+    engine.send({ type: "control", algorithm: $("algorithm").value, iterations, seed });
   }
   render();
 }
@@ -114,9 +160,11 @@ function retry() {
 async function changeLanguage(code) {
   await setLanguage(code);
   $("language").value = code;
+  form.draw();
   render();
 }
 
+$("example").addEventListener("click", loadExample);
 $("run").addEventListener("click", run);
 $("stop").addEventListener("click", stop);
 $("retry").addEventListener("click", retry);
