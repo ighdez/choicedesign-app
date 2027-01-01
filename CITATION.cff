@@ -6,8 +6,8 @@ abstract: "Efficient designs for discrete choice experiments."
 authors:
   - family-names: "Hernández"
     given-names: "José Ignacio"
-version: 1.4.0
-date-released: 2026-12-31
+version: 1.4.1
+date-released: 2027-01-01
 license: GPL-3.0-or-later
 url: "https://choicedesign.app"
 repository-code: "https://github.com/ighdez/choicedesign"

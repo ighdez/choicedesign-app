@@ -7,7 +7,7 @@ A project is a dict with text exactly as it was typed::
      'utilities': 'V1 = b_cost * alt1_cost\\nV2 = b_cost * alt2_cost',
      'alternatives': ['Bus', ''],                      # names, by position; can be missing
      'conditions': 'alt1_cost > 0',                    # one per line, can be empty
-     'design': {'situations': '18', 'blocks': '', 'algorithm': 'swap', 'criterion': 'd', 'draws': '100',
+     'design': {'situations': '18', 'blocks': '', 'algorithm': 'swap', 'criterion': 'd', 'draws': '200',
                 'cost': 'b_cost', 'wtp': ['b_time'],   # only for the C criterion
                 'iterations': '5000', 'noimprovement': '', 'minutes': '', 'seed': '42'}}
 

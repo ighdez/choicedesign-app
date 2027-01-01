@@ -27,7 +27,7 @@ export const emptyProject = () => ({
   alternatives: [],
   conditions: "",
   design: {
-    situations: "", blocks: "", algorithm: "swap", criterion: "d", draws: "100", cost: "", wtp: [],
+    situations: "", blocks: "", algorithm: "swap", criterion: "d", draws: "200", cost: "", wtp: [],
     iterations: ITERATIONS.swap, noimprovement: "", minutes: "", seed: "42",
   },
 });

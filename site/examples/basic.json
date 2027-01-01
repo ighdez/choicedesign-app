@@ -18,7 +18,7 @@
   "alternatives": ["Trip A", "Trip B", "Neither"],
   "conditions": "if alt1_mode == 3 then alt1_cost == 0\nif alt2_mode == 3 then alt2_cost == 0",
   "design": {
-    "situations": "18", "blocks": "2", "algorithm": "swap", "criterion": "d", "draws": "100", "cost": "b_cost", "wtp": ["b_time"],
+    "situations": "18", "blocks": "2", "algorithm": "swap", "criterion": "d", "draws": "200", "cost": "b_cost", "wtp": ["b_time"],
     "iterations": "5000", "noimprovement": "", "minutes": "", "seed": "42"
   }
 }

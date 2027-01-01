@@ -20,7 +20,7 @@ run steps1 tests/test_steps.py -k "nothing" & tests="$tests $!"
 run steps2 tests/test_steps.py -k "not nothing" & tests="$tests $!"
 run downloads tests/test_downloads.py & tests="$tests $!"
 run mirror1 tests/test_mirror.py -k "swap or rsc" & tests="$tests $!"
-run mirror2 tests/test_mirror.py -k federov & tests="$tests $!"
+run mirror2 tests/test_mirror.py -k "not (swap or rsc)" & tests="$tests $!"
 run ngene tests/test_ngene.py tests/test_hostile.py & tests="$tests $!"
 run pack tests/test_pack.py & tests="$tests $!"
 wait $tests

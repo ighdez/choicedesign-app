@@ -5,6 +5,7 @@ import copy
 import io
 import json
 
+import pandas as pd
 import pytest
 
 from choicedesign.design import EffDesign
@@ -16,17 +17,23 @@ CONDITIONS = ['if alt1_mode == 3 then alt1_cost == 0', 'if alt2_mode == 3 then a
 STD = 0.05
 
 
-def script(algorithm, criterion, conditions, iterations, seed):
-    """The example as a user would write it in Python, without using the code of the page."""
+def example(std=None):
+    """Attributes, utilities and some parameters of the example, without using the code of the page."""
     m1, c1, t1, m2, c2, t2 = X = [
         Attribute('alt1_mode', [1, 2, 3]), Attribute('alt1_cost', [0, 3, 5]), Attribute('alt1_time', [10, 20, 30]),
         Attribute('alt2_mode', [1, 2, 3]), Attribute('alt2_cost', [0, 3, 5]), Attribute('alt2_time', [10, 20, 30])]
     none = ASC('asc_none', -1)
     b2, b3 = Parameter('b_mode2', .2), Parameter('b_mode3', -.4)
-    bc, bt = Parameter('b_cost', -.1, STD if criterion == 'db' else None), Parameter('b_time', -.02)
+    bc, bt = Parameter('b_cost', -.1, std), Parameter('b_time', -.02)
     V = {1: b2 * (m1 == 2) + b3 * (m1 == 3) + bc * c1 + bt * t1,
          2: b2 * (m2 == 2) + b3 * (m2 == 3) + bc * c2 + bt * t2,
          3: none}
+    return X, V, bc, bt, b2
+
+
+def script(algorithm, criterion, conditions, iterations, seed):
+    """The example as a user would write it in Python."""
+    X, V, bc, bt, b2 = example(STD if criterion == 'db' else None)
     options = {'d': {}, 'db': {'bayes_draws': 20}, 'a': {'criterion': 'a'}, 's': {'criterion': 's'},
                'c': {'criterion': 'c', 'cost_param': bc, 'wtp_params': [bt, b2]}}[criterion]
     steps = []
@@ -97,3 +104,12 @@ def test_same_design_as_the_package(ask, algorithm, criterion, conditions, seed)
     assert len(local) > 2   # there was something to compare
     # Not only the end: every improvement happens at the same iteration, with the same design.
     assert [(s['event'], s['iteration'], s['design']['rows']) for s in steps] == local
+
+
+def test_bayesian_error_is_the_one_of_the_final_design(ask):
+    """Every design is compared with the same draws, so the package obtains the same error later."""
+    *_, done = ask({'type': 'optimise', 'project': project('swap', 'db', True, 300, 42)})
+    X, V, *_ = example(STD)
+    design = pd.DataFrame(done['design']['rows'], columns=done['design']['columns'])
+    error, _ = EffDesign(X=X, ncs=18).evaluate(design, V, bayes_draws=20, seed=42)
+    assert done['perf'] == pytest.approx(error, rel=1e-9)

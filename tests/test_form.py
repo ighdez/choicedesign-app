@@ -246,6 +246,7 @@ def test_options_of_each_criterion(page):
     expect(draws).to_be_hidden()
     field(page, 'design.criterion').select_option('db')
     expect(draws).to_be_visible()
+    expect(draws).to_have_value('200')
     expect(field(page, 'design.criterion.problem')).to_have_text(TEXTS['en']['problem_std_missing'])
     field(page, 'parameters.3.std').fill('0.05')
     model_status(page, 'valid')
