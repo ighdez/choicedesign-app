@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false   # if a group fails, the others still finish
       matrix:
-        group: [local, form1, form2, page1, page2, steps1, steps2, downloads, mirror1, mirror2, ngene]
+        group: [local, form1, form2, page1, page2, steps1, steps2, downloads, mirror1, mirror2, ngene, pack]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -52,6 +52,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0   # the whole history, to keep the previous versions
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
@@ -60,9 +61,12 @@ jobs:
       - name: Download Pyodide and the packages, checking each hash
         run: python scripts/fetch_vendor.py
 
+      - name: Give each version its own folder
+        run: python scripts/pack_site.py
+
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf  # v5.0.1
         with:
-          path: site
+          path: dist
 
   deploy:
     needs: [test, pack]

@@ -1,4 +1,5 @@
 {
+  "folder": "vendor/",
   "files": [
     {
       "name": "pyodide.mjs",

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Run every test, in independent groups at the same time (about a minute instead of several).
 # With names, only those groups: scripts/test_all.sh mirror1 mirror2
-groups=${*:-local form1 form2 page1 page2 steps1 steps2 downloads mirror1 mirror2 ngene}
+groups=${*:-local form1 form2 page1 page2 steps1 steps2 downloads mirror1 mirror2 ngene pack}
 cd "$(dirname "$0")/.." || exit 1
 logs=$(mktemp -d)
 # On a Mac, keep the computer awake until this script ends: going to sleep makes tests time out
@@ -22,6 +22,7 @@ run downloads tests/test_downloads.py & tests="$tests $!"
 run mirror1 tests/test_mirror.py -k "swap or rsc" & tests="$tests $!"
 run mirror2 tests/test_mirror.py -k federov & tests="$tests $!"
 run ngene tests/test_ngene.py tests/test_hostile.py & tests="$tests $!"
+run pack tests/test_pack.py & tests="$tests $!"
 wait $tests
 for name in $groups; do
   echo "== $name"

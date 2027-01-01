@@ -25,7 +25,7 @@ export function savedLanguage() {
 }
 
 export async function setLanguage(code) {
-  const response = await fetch(`i18n/${code}.json`);
+  const response = await fetch(new URL(`../i18n/${code}.json`, import.meta.url));
   if (!response.ok) throw new Error(`i18n/${code}.json: ${response.status}`);
   texts = await response.json();
   language = code;

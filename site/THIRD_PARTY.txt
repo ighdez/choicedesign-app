@@ -1,5 +1,6 @@
-ChoiceDesign includes the following software, unmodified, in the vendor/ folder.
-Exact versions, download addresses and SHA-256 hashes are in vendor.lock.json.
+ChoiceDesign includes the following software, unmodified, in the vendor folder.
+Exact versions, download addresses and SHA-256 hashes are in site/vendor.lock.json, in
+https://github.com/ighdez/choicedesign-app
 Each Python package (.whl, a zip file) contains its own licence.
 
 Pyodide          MPL-2.0                    https://github.com/pyodide/pyodide

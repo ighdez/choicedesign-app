@@ -114,7 +114,7 @@ const unsaved = () => !(form.isEmpty() && !state.result) && projectText(form.pro
 
 async function loadExample() {
   if (unsaved() && !confirm(t("replace_model"))) return;
-  form.load(await (await fetch("examples/basic.json")).json());
+  form.load(await (await fetch(new URL("../examples/basic.json", import.meta.url))).json());
   saved = projectText(form.project, state.result);
 }
 

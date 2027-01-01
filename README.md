@@ -34,7 +34,8 @@ BROWSER=firefox scripts/test_all.sh         # or webkit, the engine of Safari. F
 
 ## How it is organised
 
-- `site/` is exactly what gets published.
+- `site/` is the page. To publish it, `scripts/pack_site.py` puts each version in its own folder, so that a
+  browser never mixes files of two versions, and keeps the last ones for pages that are still open.
   - `index.html`, `css/`: the page.
   - `js/main.js`: connects everything. `js/form.js`: the model form. `js/results.js`: the results.
     `js/files.js`: downloads. `js/steps.js`, `js/tabs.js`, `js/theme.js` and `js/chart.js`: what their names say. `js/engine.js`: starts and stops Python. `js/worker.js`: loads Python
@@ -47,7 +48,7 @@ BROWSER=firefox scripts/test_all.sh         # or webkit, the engine of Safari. F
   - `vendor.lock.json`: version, source and SHA-256 of every third-party file.
   - `vendor/`: those files. Not in git; created by `fetch_vendor.py`.
 - `brand/`: the logo, in colour, for dark backgrounds and in one colour.
-- `scripts/`: download and local server.
+- `scripts/`: download, local server, tests and publication.
 - `tests/`: includes a mirror test, which compares designs from the browser with the package run locally.
 
 All calculations belong in `choicedesign`; JavaScript only handles the page.
@@ -55,7 +56,7 @@ All calculations belong in `choicedesign`; JavaScript only handles the page.
 ## How it is published
 
 `.github/workflows/publish.yml` runs every test on GitHub after each change. If they all pass on `main`,
-it publishes `site/` on GitHub Pages. This only happens while the repository variable `PUBLISH` is `true`.
+`scripts/pack_site.py` prepares `dist/`, which is published on GitHub Pages. This only happens while the repository variable `PUBLISH` is `true`.
 When the engine is updated, change its version in `site/vendor.lock.json`, `requirements-dev.txt`,
 `CITATION.cff` and the citation above.
 
