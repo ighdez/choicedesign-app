@@ -14,9 +14,15 @@ permissions:
   contents: read
 
 jobs:
+  # Each group of scripts/test_all.sh runs on its own computer: those of GitHub are too small
+  # for all of them at once, and Python did not load in time
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false   # if a group fails, the others still finish
+      matrix:
+        group: [local, form1, form2, page1, page2, steps1, steps2, downloads, mirror1, mirror2, ngene]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -29,23 +35,37 @@ jobs:
       - name: Download Pyodide and the packages, checking each hash
         run: python scripts/fetch_vendor.py
 
-      # Packed before installing anything else, so the test tools cannot alter what is published
-      - name: Pack the site
-        if: github.ref == 'refs/heads/main' && vars.PUBLISH == 'true'
-        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf  # v5.0.1
-        with:
-          path: site
-
       - name: Install the test tools
         run: |
           python -m venv .venv
           .venv/bin/pip install -r requirements-dev.txt
 
-      - name: Run every test in Chrome
-        run: scripts/test_all.sh
+      - name: Run the tests in Chrome
+        run: scripts/test_all.sh ${{ matrix.group }}
+
+  # Apart from the tests, so their tools cannot alter what is published
+  pack:
+    if: github.ref == 'refs/heads/main' && vars.PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Download Pyodide and the packages, checking each hash
+        run: python scripts/fetch_vendor.py
+
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf  # v5.0.1
+        with:
+          path: site
 
   deploy:
-    needs: test
+    needs: [test, pack]
     if: github.ref == 'refs/heads/main' && vars.PUBLISH == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
