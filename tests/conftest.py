@@ -1,3 +1,4 @@
+import os
 import re
 import sys
 import threading
@@ -12,6 +13,7 @@ sys.path[:0] = [str(ROOT / 'scripts'), str(ROOT / 'site' / 'py')]
 from serve import make_server  # noqa: E402
 
 READY = 60_000  # ms allowed for Python to load
+BROWSER = os.environ.get('BROWSER', 'chrome')   # chrome, firefox or webkit (the engine of Safari)
 
 
 @pytest.fixture(scope='session')
@@ -23,9 +25,17 @@ def base_url():
 
 
 @pytest.fixture(scope='session')
-def browser():
+def browser(tmp_path_factory):
     with sync_playwright() as p:
-        browser = p.chromium.launch(channel='chrome')  # the installed Chrome
+        # The installed Chrome, or the browsers of 'playwright install firefox webkit'
+        if BROWSER == 'chrome':
+            browser = p.chromium.launch(channel='chrome')
+        elif BROWSER == 'firefox':   # on a Mac where Firefox was never used, it needs a home folder
+            home = tmp_path_factory.mktemp('home')
+            (home / 'Library' / 'Application Support').mkdir(parents=True)
+            browser = p.firefox.launch(env=os.environ | {'CFFIXED_USER_HOME': str(home)})
+        else:
+            browser = p.webkit.launch()
         yield browser
         browser.close()
 

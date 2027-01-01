@@ -19,7 +19,9 @@ python3.14 -m venv .venv
 .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python scripts/fetch_vendor.py   # downloads Pyodide and the packages, checking each hash
 .venv/bin/python scripts/serve.py          # http://127.0.0.1:8000/
-scripts/test_all.sh                         # every test, about a minute
+.venv/bin/python scripts/serve.py --wifi   # also for other devices in the same network, e.g. a phone
+scripts/test_all.sh                         # every test, about a minute, in Chrome
+BROWSER=firefox scripts/test_all.sh         # or webkit, the engine of Safari. First: .venv/bin/playwright install firefox webkit
 ```
 
 ## How it is organised

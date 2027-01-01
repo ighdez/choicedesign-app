@@ -5,7 +5,7 @@ import re
 import pytest
 from playwright.sync_api import expect
 
-from conftest import click, field, load_example, model_status, wait_status
+from conftest import BROWSER, click, field, load_example, model_status, wait_status
 
 STEPS = ['attributes', 'parameters', 'utilities', 'conditions', 'design', 'result']
 
@@ -84,7 +84,7 @@ def test_tabs_and_steps_with_the_keyboard(page):
     page.get_by_role('link', name='Result').focus()
     page.keyboard.press('Enter')
     expect(page.locator('#step-result-title')).to_be_focused()   # continues from the new step
-    page.keyboard.press('Tab')
+    page.keyboard.press('Alt+Tab' if BROWSER == 'webkit' else 'Tab')   # Safari skips the buttons with Tab, unless it is set up otherwise
     expect(page.locator('#run')).to_be_focused()
     page.keyboard.press('Enter')
     expect(page.locator('#panel-sets')).to_be_visible()
