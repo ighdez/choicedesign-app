@@ -14,7 +14,7 @@ Found a problem? [Tell us here](https://github.com/ighdez/choicedesign-app/issue
 
 ## How to cite
 
-> Hernández, J. I. (2027). *ChoiceDesign* (version 1.4.1) [Computer software]. https://choicedesign.app
+> Hernández, J. I. (2027). *ChoiceDesign* (version 1.4.2) [Computer software]. https://choicedesign.app
 
 The version is that of the `choicedesign` package, shown at the bottom of the page. The same data is in `CITATION.cff`.
 
