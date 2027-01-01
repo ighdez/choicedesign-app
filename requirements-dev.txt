@@ -1,5 +1,5 @@
 pytest==9.0.2
-playwright
+playwright==1.66.1
 # The engine, with the same versions as in the browser (site/vendor.lock.json)
 choicedesign==1.4.0
 numpy==2.4.6

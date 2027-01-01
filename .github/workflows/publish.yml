@@ -1,0 +1,63 @@
+# Tests every change. Publishes site/ on GitHub Pages only from main, only if every test
+# passes, and only while the repository variable PUBLISH is "true"
+# (Settings -> Secrets and variables -> Actions -> Variables).
+name: Test and publish
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:   # button "Run workflow" on GitHub
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: Download Pyodide and the packages, checking each hash
+        run: python scripts/fetch_vendor.py
+
+      # Packed before installing anything else, so the test tools cannot alter what is published
+      - name: Pack the site
+        if: github.ref == 'refs/heads/main' && vars.PUBLISH == 'true'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf  # v5.0.1
+        with:
+          path: site
+
+      - name: Install the test tools
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -r requirements-dev.txt
+
+      - name: Run every test in Chrome
+        run: scripts/test_all.sh
+
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && vars.PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write      # publish on GitHub Pages
+      id-token: write   # prove to Pages that the site comes from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:        # one publication at a time
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346  # v5.0.1

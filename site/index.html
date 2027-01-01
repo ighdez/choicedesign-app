@@ -7,6 +7,13 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ChoiceDesign</title>
+  <!-- For search engines, and for the preview when somebody shares the address -->
+  <meta name="description" content="Free tool to build efficient designs for discrete choice experiments. It runs in your browser: no installation, no account, and your data stays with you.">
+  <meta property="og:title" content="ChoiceDesign">
+  <meta property="og:description" content="Free tool to build efficient designs for discrete choice experiments. It runs in your browser: no installation, no account, and your data stays with you.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://choicedesign.app/">
+  <link rel="canonical" href="https://choicedesign.app/">
   <link rel="icon" href="favicon.svg">
   <link rel="stylesheet" href="css/style.css">
   <script type="module" src="js/main.js"></script>
@@ -270,7 +277,12 @@
     </div>
     <footer>
       <p data-i18n="intro"></p>
+      <p data-i18n="yours"></p>
       <p><span data-i18n="licence"></span> <a href="THIRD_PARTY.txt" data-i18n="third_party"></a></p>
+      <p class="links">
+        <a href="https://github.com/ighdez/choicedesign-app" target="_blank" rel="noopener" data-i18n="source"></a>
+        <a href="https://github.com/ighdez/choicedesign-app/issues" target="_blank" rel="noopener" data-i18n="report"></a>
+      </p>
       <dl id="versions"></dl>
     </footer>
   </main>

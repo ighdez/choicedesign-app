@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use ChoiceDesign, please cite it as below."
+type: software
+title: "ChoiceDesign"
+abstract: "Efficient designs for discrete choice experiments."
+authors:
+  - family-names: "Hernández"
+    given-names: "José Ignacio"
+version: 1.4.0
+date-released: 2026-12-31
+license: GPL-3.0-or-later
+url: "https://choicedesign.app"
+repository-code: "https://github.com/ighdez/choicedesign"

@@ -6,9 +6,17 @@ Free web interface for building efficient designs for discrete choice experiment
 It runs the [choicedesign](https://github.com/ighdez/choicedesign) Python package inside the browser,
 with [Pyodide](https://pyodide.org): there is no server, and the data never leaves the user's computer.
 
-**Under construction.** For now you can write a model (attributes, parameters,
-utilities and conditions), which is checked as you type, optimise it, see the choice sets
-and download the design. Projects are saved as files.
+**Use it at [choicedesign.app](https://choicedesign.app).** Write a model (attributes, parameters,
+utilities and conditions), which is checked as you type, optimise it, see the choice sets and download
+the design in Excel or as Python code. Projects are saved as files. The designs you create are yours.
+
+Found a problem? [Tell us here](https://github.com/ighdez/choicedesign-app/issues).
+
+## How to cite
+
+> Hernández, J. I. (2026). *ChoiceDesign* (version 1.4.0) [Computer software]. https://choicedesign.app
+
+The version is that of the `choicedesign` package, shown at the bottom of the page. The same data is in `CITATION.cff`.
 
 ## Run it locally
 
@@ -43,6 +51,13 @@ BROWSER=firefox scripts/test_all.sh         # or webkit, the engine of Safari. F
 - `tests/`: includes a mirror test, which compares designs from the browser with the package run locally.
 
 All calculations belong in `choicedesign`; JavaScript only handles the page.
+
+## How it is published
+
+`.github/workflows/publish.yml` runs every test on GitHub after each change. If they all pass on `main`,
+it publishes `site/` on GitHub Pages. This only happens while the repository variable `PUBLISH` is `true`.
+When the engine is updated, change its version in `site/vendor.lock.json`, `requirements-dev.txt`,
+`CITATION.cff` and the citation above.
 
 ## Licence
 

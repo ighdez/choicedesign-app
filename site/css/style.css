@@ -87,6 +87,7 @@ main { padding: 2.4rem clamp(1rem, 4vw, 3.5rem) 2rem; max-width: 64rem; width: 1
 .move { display: flex; justify-content: space-between; gap: 1rem; margin-top: 2.2rem; padding-top: 1.2rem; border-top: 1px solid var(--line); }
 #next-step { margin-left: auto; }
 footer { margin-top: 3rem; color: var(--mute); font-size: .875rem; display: grid; gap: .4rem; }
+.links { display: flex; flex-wrap: wrap; gap: .1rem 1rem; }
 dl { display: flex; flex-wrap: wrap; gap: .1rem .4rem; font-variant-numeric: tabular-nums; }
 dd { margin-right: 1rem; }
 table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
