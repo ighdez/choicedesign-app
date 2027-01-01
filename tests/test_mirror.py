@@ -58,7 +58,8 @@ def ask(browser, base_url):
     page.goto(base_url)
     wait_status(page, 'ready')
     page.evaluate('''async () => {
-      const { Engine } = await import("/js/engine.js");
+      // Next to main.js: once published, both are in the folder of the version
+      const { Engine } = await import(new URL("engine.js", document.querySelector("script[src]").src).href);
       await new Promise(ready => {
         window.engine = new Engine(event => event.event === "ready" ? ready() : window.receive(event));
         window.engine.start();

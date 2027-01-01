@@ -21,6 +21,8 @@
   "licence": "Free software under the GNU GPL, version 3 or later.",
   "third_party": "Third-party software",
   "created": "Created by",
+  "manual": "Manual",
+  "manual_url": "https://docs.choicedesign.app/en/latest/",
   "about": "About",
   "about_title": "About ChoiceDesign",
   "about_what": "ChoiceDesign is a free tool to build efficient designs for discrete choice experiments. I created it so that anyone can build them without paying for a licence.",

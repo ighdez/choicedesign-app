@@ -36,4 +36,8 @@ export async function setLanguage(code) {
   for (const element of document.querySelectorAll("[data-i18n]")) {
     element.textContent = t(element.dataset.i18n);
   }
+  // Links whose address depends on the language
+  for (const link of document.querySelectorAll("[data-i18n-href]")) {
+    link.href = t(link.dataset.i18nHref);
+  }
 }

@@ -19,7 +19,8 @@
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
-  <!-- Elements with data-i18n are empty here: js/i18n.js fills them from i18n/*.json. -->
+  <!-- Elements with data-i18n are empty here: js/i18n.js fills them from i18n/*.json.
+       data-i18n-href is the same for the address of a link. -->
   <aside>
     <h1>
       <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
@@ -39,6 +40,7 @@
         <input id="file" type="file" accept=".json,application/json" hidden>
         <p data-i18n="project_help"></p>
         <button id="theme" class="plain" type="button"></button>
+        <a target="_blank" rel="noopener" data-i18n="manual" data-i18n-href="manual_url"></a>
         <button class="plain open-about" type="button" data-i18n="about"></button>
         <label><span data-i18n="language"></span>
           <select id="language">
@@ -279,6 +281,7 @@
     <footer>
       <p class="links">
         <span><span data-i18n="created"></span> <a href="https://ighdez.cl" target="_blank" rel="noopener">José Ignacio Hernández</a></span>
+        <a target="_blank" rel="noopener" data-i18n="manual" data-i18n-href="manual_url"></a>
         <button class="plain open-about" type="button" data-i18n="about"></button>
       </p>
       <p data-i18n="intro"></p>

@@ -60,3 +60,12 @@ def test_footer(page, language, yours, source, report):
         link = footer.get_by_role('link', name=name)
         expect(link).to_have_attribute('href', address)
         expect(link).to_have_attribute('target', '_blank')   # the page stays open, with the user's model
+
+
+@pytest.mark.parametrize('language', ['en', 'es'])
+def test_manual_opens_in_the_language_of_the_page(page, language):
+    page.select_option('#language', language)
+    for place in ('footer', '.tools'):
+        link = page.locator(place).get_by_role('link', name='Manual', exact=True)
+        expect(link).to_have_attribute('href', f'https://docs.choicedesign.app/{language}/latest/')
+        expect(link).to_have_attribute('target', '_blank')

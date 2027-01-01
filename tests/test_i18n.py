@@ -19,7 +19,7 @@ def test_every_key_is_used_and_exists():
     html = (SITE / 'index.html').read_text()
     scripts = ''.join(path.read_text() for path in (SITE / 'js').glob('*.js'))
     main = (SITE / 'js' / 'main.js').read_text()
-    used = set(re.findall(r'data-i18n="(\w+)"', html)) | set(re.findall(r'\bt\("(\w+)"', scripts))
+    used = set(re.findall(r'data-i18n(?:-href)?="(\w+)"', html)) | set(re.findall(r'\bt\("(\w+)"', scripts))
     # Names of fields, in form.js, and of problems, in model.py
     for group, fields in re.findall(r'(\w+): \{\s+fields: \[(.*?)\]', scripts):
         used |= {f'{group}_{name}' for name in re.findall(r'"(\w+)"', fields)}

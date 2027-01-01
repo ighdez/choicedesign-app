@@ -41,7 +41,7 @@ button:hover { border-color: var(--main); }
 button:disabled { opacity: .5; cursor: default; border-color: var(--line); }
 button.primary { background: var(--main); border-color: var(--main); color: var(--on-main); font-weight: 600; padding: .65rem 1.4rem; }
 button.primary:hover:enabled { background: var(--main-strong); }
-button.add, button.plain { border: 0; background: none; color: var(--main); font-weight: 600; padding: .4rem 0; }
+button.add, button.plain, .tools a { border: 0; background: none; color: var(--main); font-weight: 600; padding: .4rem 0; }
 button.add::before { content: "+ "; }
 input, select, textarea { width: 100%; background: var(--field); border: 1px solid var(--field-line); border-radius: 7px; padding: .45rem .65rem; }
 input[type=checkbox] { width: 1.15rem; height: 1.15rem; accent-color: var(--main); vertical-align: middle; }
@@ -78,7 +78,8 @@ h1 { display: flex; align-items: center; gap: .6rem; font-size: 1.15rem; }
 .count { color: var(--error); font-size: .85rem; font-weight: 400; margin-left: auto; }
 .tools { margin-top: auto; display: grid; gap: .5rem; }
 .tools p { color: var(--mute); font-size: .85rem; }
-.tools .plain { justify-self: start; }
+.tools .plain, .tools a { justify-self: start; }
+.tools a { text-decoration: none; }
 .state { border-top: 1px solid var(--line); padding-top: .8rem; font-size: .9rem; }
 #model-status { color: var(--mute); }
 
