@@ -57,7 +57,7 @@ def test_html_has_no_text_outside_the_language_files():
     reader = Reader()
     reader.feed((SITE / 'index.html').read_text())
     assert reader.found == {('title', 'ChoiceDesign'), ('span', 'ChoiceDesign'), ('option', 'English'),
-                            ('option', 'Español'), ('noscript', 'This page needs JavaScript.')}
+                            ('option', 'Español'), ('a', 'José Ignacio Hernández'), ('noscript', 'This page needs JavaScript.')}
 
 
 def test_language_switch_is_remembered(page):

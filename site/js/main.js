@@ -207,6 +207,7 @@ function render() {
   drawSteps(stepMarks());
   $("stop").disabled = status !== "running";
   fillList($("versions"), Object.entries(state.versions));
+  $("citation").textContent = t("about_citation", { version: state.versions.choicedesign ?? "…" });
 
   const note = resultNote();
   $("result-note").hidden = !note;
@@ -287,6 +288,10 @@ window.addEventListener("beforeunload", event => { if (unsaved()) event.preventD
 $("run").addEventListener("click", run);
 $("stop").addEventListener("click", stop);
 $("retry").addEventListener("click", retry);
+for (const button of document.querySelectorAll(".open-about")) {
+  button.addEventListener("click", () => $("about").showModal());
+}
+$("close-about").addEventListener("click", () => $("about").close());
 $("language").addEventListener("change", () => changeLanguage($("language").value));
 
 engine.start();

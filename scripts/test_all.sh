@@ -11,7 +11,7 @@ run() {
   case " $groups " in *" $name "*) ;; *) return ;; esac
   .venv/bin/python -m pytest -q -p no:cacheprovider "$@" > "$logs/$name" 2>&1 || touch "$logs/failed"
 }
-run local tests/test_model.py tests/test_results.py tests/test_files.py tests/test_vendor.py tests/test_i18n.py tests/test_publish.py & tests="$tests $!"
+run local tests/test_model.py tests/test_results.py tests/test_files.py tests/test_vendor.py tests/test_i18n.py tests/test_publish.py tests/test_about.py & tests="$tests $!"
 run form1 tests/test_form.py -k "problem or by_hand or html or condition or options" & tests="$tests $!"
 run form2 tests/test_form.py -k "not (problem or by_hand or html or condition or options)" & tests="$tests $!"
 run page1 tests/test_page.py -k "stop_keeps or failed" & tests="$tests $!"

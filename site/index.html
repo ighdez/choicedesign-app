@@ -38,7 +38,8 @@
         <button id="example" type="button" data-i18n="example"></button>
         <input id="file" type="file" accept=".json,application/json" hidden>
         <p data-i18n="project_help"></p>
-        <button id="theme" type="button"></button>
+        <button id="theme" class="plain" type="button"></button>
+        <button class="plain open-about" type="button" data-i18n="about"></button>
         <label><span data-i18n="language"></span>
           <select id="language">
             <option value="en" lang="en">English</option>
@@ -276,6 +277,10 @@
       <button id="next-step" class="primary" type="button"></button>
     </div>
     <footer>
+      <p class="links">
+        <span><span data-i18n="created"></span> <a href="https://ighdez.cl" target="_blank" rel="noopener">José Ignacio Hernández</a></span>
+        <button class="plain open-about" type="button" data-i18n="about"></button>
+      </p>
       <p data-i18n="intro"></p>
       <p data-i18n="yours"></p>
       <p><span data-i18n="licence"></span> <a href="THIRD_PARTY.txt" data-i18n="third_party"></a></p>
@@ -286,6 +291,24 @@
       <dl id="versions"></dl>
     </footer>
   </main>
+
+  <!-- A window over the page. The browser handles the focus and the Esc key -->
+  <dialog id="about" aria-labelledby="about-title">
+    <h2 id="about-title" data-i18n="about_title"></h2>
+    <p data-i18n="about_what"></p>
+    <h3 data-i18n="about_author"></h3>
+    <p><a href="https://ighdez.cl" target="_blank" rel="noopener">José Ignacio Hernández</a></p>
+    <h3 data-i18n="about_how_title"></h3>
+    <p data-i18n="about_how"></p>
+    <h3 data-i18n="about_cite"></h3>
+    <p id="citation"></p>
+    <h3 data-i18n="about_code"></h3>
+    <p class="links">
+      <a href="https://github.com/ighdez/choicedesign-app" target="_blank" rel="noopener" data-i18n="source"></a>
+      <a href="https://github.com/ighdez/choicedesign-app/issues" target="_blank" rel="noopener" data-i18n="report"></a>
+    </p>
+    <button id="close-about" type="button" data-i18n="close"></button>
+  </dialog>
   <noscript>This page needs JavaScript.</noscript>
 </body>
 </html>
